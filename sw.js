@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ewidencja-czasu-pracy-v1';
+const CACHE_NAME = 'ewidencja-czasu-pracy-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -24,6 +24,21 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  const reqUrl = new URL(event.request.url);
+  // Network-first for HTML navigation / index.html so updates on GitHub Pages load immediately
+  if (event.request.mode === 'navigate' || reqUrl.pathname.endsWith('index.html') || reqUrl.pathname.endsWith('/')) {
+    event.respondWith(
+      fetch(event.request)
+        .then((networkRes) => {
+          const copy = networkRes.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          return networkRes;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(event.request).then((cached) => cached || fetch(event.request))
   );
