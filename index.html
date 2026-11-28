@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>EWIDENCJA CZASU PRACY</title>
-  <meta name="app-version" content="1.1.0" />
+  <meta name="app-version" content="1.2.1" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
 
@@ -230,14 +230,7 @@
       </div>
 
       <!-- Calculation Rules Card -->
-      <div class="bg-white rounded-2xl p-4 border border-[#DCE3F0] shadow-xs text-xs text-[#444746] space-y-1.5">
-        <h3 class="text-sm font-bold text-[#041E49] mb-1">Zasady naliczania i formatowania</h3>
-        <p><strong>1. Start pracy od 08:00:</strong> Wcześniejsze przyjście (np. 07:45) liczy się od 08:00, chyba że w kolumnie „Zgłoszony wcześn. start?” wybierzesz „Tak”.</p>
-        <p><strong>2. Zaokrąglanie do 5 minut:</strong> Efektywne wejście zaokrąglane <strong>w górę</strong> (08:01 → 08:05), wyjście <strong>w dół</strong> (16:03 → 16:00).</p>
-        <p><strong>3. Norma dzienna 8:00:</strong> Czas ≥ 8:00 zielony, &lt; 8:00 czerwony. Kolumna „Do odrobienia” pokazuje brakujący czas.</p>
-        <p><strong>4. Miesięczny czas do odrobienia:</strong> Uwzględnia nominał miesiąca pomniejszony o usprawiedliwione nieobecności (urlopy, opiekę, siłę wyższą, bezpłatny, L4) oraz pracę weekendową.</p>
-        <p><strong>5. Soboty i niedziele:</strong> Domyślny status „Czas wolny od pracy”; nieobowiązkowa praca weekendowa liczy się osobno w [hh:mm].</p>
-      </div>
+      <div id="rulesSummaryCard" class="bg-white rounded-2xl p-4 border border-[#DCE3F0] shadow-xs text-xs text-[#444746] space-y-1.5"></div>
     </section>
 
     <!-- MONTH WORKSPACE VIEW -->
@@ -257,6 +250,9 @@
 
       <!-- Compact Month Header Strip -->
       <div id="monthQuickStrip" class="bg-white rounded-2xl px-3.5 py-2.5 border border-[#DCE3F0] flex items-center justify-between gap-2 text-xs"></div>
+
+      <!-- Active Rounding Rule Pill Strip -->
+      <div id="roundingStatusStrip" onclick="toggleMoreModal(true)" class="cursor-pointer bg-[#EDF2FA]/80 hover:bg-[#E8F0FE] transition rounded-xl px-3 py-1.5 border border-[#DCE3F0] flex items-center justify-between gap-2 text-[11px] text-[#041E49]"></div>
 
       <!-- SUBVIEW 1: MOBILE DAY CARDS -->
       <div id="cardsSubView" class="space-y-2.5"></div>
@@ -283,7 +279,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
               <h3 id="after16Heading" class="text-sm font-bold text-[#041E49]">Wykaz dni z pracą po godz. 16:00 oraz zgłoszonym wcześniejszym startem</h3>
-              <p class="text-[11px] text-[#444746]">Automatyczny wykaz z kolumną Wejście (zaokr. 5m) i eksportem</p>
+              <p id="after16Subheading" class="text-[11px] text-[#444746]">Automatyczny wykaz z kolumną Wejście i eksportem</p>
             </div>
             <div class="flex items-center gap-1.5">
               <button onclick="exportAfter16Excel()" class="px-3 py-1.5 rounded-xl bg-[#E8F5E9] text-[#137333] border border-[#CEEAD6] text-xs font-bold active:scale-95 transition">
@@ -302,8 +298,8 @@
                   <th>Lp.</th>
                   <th>Data</th>
                   <th>Dzień</th>
-                  <th>Wejście (zaokr. 5m)</th>
-                  <th>Wyjście (zaokr. 5m)</th>
+                  <th id="thReportIn">Wejście (zaokr. 5m)</th>
+                  <th id="thReportOut">Wyjście (zaokr. 5m)</th>
                   <th class="text-right">Przed 08:00</th>
                   <th class="text-right">Po 16:00</th>
                   <th class="text-right">Razem</th>
@@ -330,8 +326,8 @@
                 <th>Wejście (wpisz)</th>
                 <th>Wyjście (wpisz)</th>
                 <th>Start reg. 08:00</th>
-                <th>Wejście (zaokr. 5m)</th>
-                <th>Wyjście (zaokr. 5m)</th>
+                <th id="thTableIn">Wejście (zaokr. 5m)</th>
+                <th id="thTableOut">Wyjście (zaokr. 5m)</th>
                 <th class="text-right">Czas pracy</th>
                 <th class="text-right">Do odrobienia</th>
                 <th class="text-right">Week./Nadg.</th>
@@ -370,9 +366,49 @@
 
   <!-- MORE OPTIONS BOTTOM SHEET -->
   <div id="moreModal" class="hidden fixed inset-0 z-40 bg-black/40 flex items-end justify-center" onclick="if(event.target===this)toggleMoreModal(false)">
-    <div class="bg-white w-full max-w-lg rounded-t-3xl p-5 space-y-3 shadow-xl">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl p-5 space-y-3 shadow-xl max-h-[90vh] overflow-y-auto">
       <div class="w-10 h-1 bg-gray-300 rounded-full mx-auto mb-1"></div>
       <h3 class="text-base font-bold text-[#041E49]">Opcje skoroszytu i eksportu</h3>
+
+      <!-- ROUNDING SETTINGS CARD -->
+      <div class="p-3.5 rounded-2xl bg-[#F6F8FC] border border-[#DCE3F0] space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-bold text-[#041E49]">⏱️ Zaokrąglanie minut</div>
+            <div class="text-[11px] text-[#444746]">Włącz lub dostosuj interwał i sposób zaokrąglania</div>
+          </div>
+          <input type="checkbox" id="roundingEnabledToggle" onchange="updateRoundingSetting('enabled', this.checked)" class="w-5 h-5 accent-[#0B57D0]" />
+        </div>
+
+        <div id="roundingDetailsBox" class="grid grid-cols-2 gap-2 pt-1 border-t border-[#E1E7F0]">
+          <div>
+            <label class="block text-[10px] font-bold text-[#444746] mb-1">Sposób zaokrąglania</label>
+            <select id="roundingModeSelect" onchange="updateRoundingSetting('mode', this.value)" class="w-full py-2 px-2 rounded-xl bg-white border border-[#DCE3F0] text-xs font-semibold text-[#1F1F1F]">
+              <option value="strict">Na niekorzyść (Wej. ↑ / Wyj. ↓)</option>
+              <option value="nearest">Do najbliższego interwału</option>
+              <option value="favor">Na korzyść (Wej. ↓ / Wyj. ↑)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-[#444746] mb-1">O ile minut (krok)</label>
+            <select id="roundingStepSelect" onchange="updateRoundingStepSelect(this.value)" class="w-full py-2 px-2 rounded-xl bg-white border border-[#DCE3F0] text-xs font-semibold text-[#1F1F1F]">
+              <option value="1">1 min (dokładnie)</option>
+              <option value="5">Co 5 minut</option>
+              <option value="10">Co 10 minut</option>
+              <option value="15">Co 15 minut</option>
+              <option value="30">Co 30 minut</option>
+              <option value="custom">Własna wartość...</option>
+            </select>
+          </div>
+
+          <div id="customStepRow" class="hidden col-span-2 flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-[#DCE3F0]">
+            <label for="roundingCustomStepInput" class="text-[11px] font-semibold text-[#1F1F1F]">Podaj liczbę minut (1–60):</label>
+            <input type="number" id="roundingCustomStepInput" min="1" max="60" value="5" onchange="updateRoundingSetting('step', parseInt(this.value, 10) || 5)" class="w-20 py-1 px-2 rounded-lg border border-[#C7D4EA] text-xs font-bold text-center" />
+          </div>
+
+          <div id="roundingPreviewHint" class="col-span-2 text-[10px] text-[#0B57D0] font-medium bg-white/80 px-2.5 py-1.5 rounded-lg border border-[#E1E7F0]"></div>
+        </div>
+      </div>
 
       <div class="flex items-center justify-between p-3 rounded-2xl bg-[#F6F8FC] border border-[#DCE3F0]">
         <div>
@@ -411,7 +447,7 @@
 
       <div class="pt-1 border-t border-[#EEF2F8] flex items-center justify-between gap-2">
         <div class="text-[11px] text-[#444746]">
-          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.1.0</strong>
+          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.2.1</strong>
         </div>
         <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
           🔄 Sprawdź aktualizacje
@@ -431,7 +467,8 @@
       <div class="text-xs text-[#444746] space-y-2 leading-relaxed">
         <p><strong>1. Instalacja jako aplikacja w Chrome:</strong> Otwórz stronę w Chrome na Androidzie → dotknij ikony <strong>⋮</strong> w prawym górnym rogu → wybierz <strong>„Zainstaluj aplikację”</strong> (lub kliknij przycisk <em>📲 Zainstaluj</em> na górnym pasku).</p>
         <p><strong>2. Nadpisywanie pliku .xlsx:</strong> Użyj <strong>📂 Otwórz plik</strong> i wskaż swój plik Excela. Przycisk <strong>💾 Nadpisz plik</strong> zapisze zmiany bezpośrednio w tym samym pliku bez tworzenia kopii <code>(1)</code>, <code>(2)</code>.</p>
-        <p><strong>3. Osobny eksport wykazu po 16:00:</strong> W zakładce <strong>📊 Podsum. i Wykaz</strong> możesz wyeksportować wykaz godzin po 16:00 i wcześniejszych startów do osobnego pliku <strong>Excel (.xlsx)</strong> lub <strong>PDF (.pdf)</strong>.</p>
+        <p><strong>3. Ustawienia zaokrąglania minut:</strong> W menu <strong>⋮ Więcej</strong> (lub klikając pasek reguły nad kartami dni) możesz całkowicie wyłączyć zaokrąglanie minut albo ustawić własny krok (np. 5, 10, 15 min) i kierunek (na niekorzyść, do najbliższej minuty lub na korzyść). Zmiany aktualizują również formuły przy eksporcie do Excela.</p>
+        <p><strong>4. Osobny eksport wykazu po 16:00:</strong> W zakładce <strong>📊 Podsum. i Wykaz</strong> możesz wyeksportować wykaz godzin po 16:00 i wcześniejszych startów do osobnego pliku <strong>Excel (.xlsx)</strong> lub <strong>PDF (.pdf)</strong>.</p>
       </div>
       <button onclick="closeHelpModal()" class="w-full py-2.5 rounded-xl bg-[#0B57D0] text-white text-xs font-bold">
         Rozumiem
@@ -467,6 +504,11 @@
       subView: 'cards',
       autoSave: false,
       dirty: false,
+      rounding: {
+        enabled: true,
+        step: 5,
+        mode: 'strict' // 'strict' (Wej. w górę, Wyj. w dół), 'nearest' (do najbliższej), 'favor' (Wej. w dół, Wyj. w górę)
+      },
       months: {}
     };
 
@@ -617,6 +659,57 @@
       return months;
     }
 
+    // --- ROUNDING CONFIG & HELPERS ---
+    function getRoundingCfg() {
+      const cfg = appState.rounding || { enabled: true, step: 5, mode: 'strict' };
+      const step = Math.max(1, Math.min(60, parseInt(cfg.step, 10) || 5));
+      return {
+        enabled: Boolean(cfg.enabled),
+        step,
+        mode: ['strict', 'nearest', 'favor'].includes(cfg.mode) ? cfg.mode : 'strict'
+      };
+    }
+
+    function applyRoundingMins(mins, isEntry) {
+      if (mins === null || mins === undefined || isNaN(mins)) return null;
+      const cfg = getRoundingCfg();
+      if (!cfg.enabled || cfg.step <= 1) return mins;
+      const s = cfg.step;
+      if (cfg.mode === 'nearest') {
+        return Math.round(mins / s) * s;
+      }
+      if (cfg.mode === 'favor') {
+        return isEntry ? Math.floor(mins / s) * s : Math.ceil(mins / s) * s;
+      }
+      // 'strict': Wejście w górę (CEILING), Wyjście w dół (FLOOR)
+      return isEntry ? Math.ceil(mins / s) * s : Math.floor(mins / s) * s;
+    }
+
+    function getRoundingShortSummary() {
+      const cfg = getRoundingCfg();
+      if (!cfg.enabled || cfg.step <= 1) {
+        return 'Bez zaokrąglania (dokładnie do 1 min)';
+      }
+      const modeNames = {
+        strict: 'Wej. ↑ / Wyj. ↓',
+        nearest: 'Do najbliższej',
+        favor: 'Wej. ↓ / Wyj. ↑'
+      };
+      return `Zaokrąglanie: co ${cfg.step} min (${modeNames[cfg.mode]})`;
+    }
+
+    function getRoundingColumnLabels() {
+      const cfg = getRoundingCfg();
+      if (!cfg.enabled || cfg.step <= 1) {
+        return { inLabel: 'Wejście (dokładne)', outLabel: 'Wyjście (dokładne)', cardPrefix: 'Efekt.:' };
+      }
+      return {
+        inLabel: `Wejście (zaokr. ${cfg.step}m)`,
+        outLabel: `Wyjście (zaokr. ${cfg.step}m)`,
+        cardPrefix: `Zaokr. (${cfg.step}m):`
+      };
+    }
+
     // --- TIME & EXCEL FORMULA CALCULATIONS ---
     function timeStrToMins(str) {
       if (!str || typeof str !== 'string') return null;
@@ -653,8 +746,8 @@
         hMins = row.earlyStart === 'Tak' ? fMins : Math.max(fMins, 480);
       }
 
-      let iMins = hMins !== null ? Math.ceil(hMins / 5) * 5 : null; // Wejście (zaokr. 5m)
-      let jMins = gMins !== null ? Math.floor(gMins / 5) * 5 : null; // Wyjście (zaokr. 5m)
+      let iMins = applyRoundingMins(hMins, true);  // Wejście efektywne / zaokr.
+      let jMins = applyRoundingMins(gMins, false); // Wyjście efektywne / zaokr.
 
       let workMins = 0; // K
       if (iMins !== null && jMins !== null) {
@@ -795,6 +888,16 @@
       document.getElementById('activeFileName').textContent = appState.fileName;
       document.getElementById('unsavedDot').classList.toggle('hidden', !appState.dirty);
       document.getElementById('saveBtnLabel').textContent = activeFileHandle ? 'Nadpisz plik' : 'Zapisz .xlsx';
+
+      const colLabels = getRoundingColumnLabels();
+      const thRepIn = document.getElementById('thReportIn');
+      const thRepOut = document.getElementById('thReportOut');
+      const thTabIn = document.getElementById('thTableIn');
+      const thTabOut = document.getElementById('thTableOut');
+      if (thRepIn) thRepIn.textContent = colLabels.inLabel;
+      if (thRepOut) thRepOut.textContent = colLabels.outLabel;
+      if (thTabIn) thTabIn.textContent = colLabels.inLabel;
+      if (thTabOut) thTabOut.textContent = colLabels.outLabel;
 
       renderTabs();
 
@@ -945,6 +1048,30 @@
         </tr>
       `;
       document.getElementById('annualMonthsTbody').innerHTML = monthsRowsHtml + totRowHtml;
+
+      const cfg = getRoundingCfg();
+      let roundingRuleDesc = 'Wyłączone — czas pracy liczony jest dokładnie co do 1 minuty bez zaokrąglania.';
+      if (cfg.enabled && cfg.step > 1) {
+        if (cfg.mode === 'strict') {
+          roundingRuleDesc = `Zaokrąglanie co <strong>${cfg.step} min</strong> na niekorzyść: wejście <strong>w górę</strong>, wyjście <strong>w dół</strong>.`;
+        } else if (cfg.mode === 'nearest') {
+          roundingRuleDesc = `Zaokrąglanie co <strong>${cfg.step} min</strong> do <strong>najbliższego</strong> interwału.`;
+        } else {
+          roundingRuleDesc = `Zaokrąglanie co <strong>${cfg.step} min</strong> na korzyść: wejście <strong>w dół</strong>, wyjście <strong>w górę</strong>.`;
+        }
+      }
+
+      document.getElementById('rulesSummaryCard').innerHTML = `
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <h3 class="text-sm font-bold text-[#041E49]">Zasady naliczania i formatowania</h3>
+          <button onclick="toggleMoreModal(true)" class="text-[11px] font-bold text-[#0B57D0] underline">Zmień zaokrąglanie</button>
+        </div>
+        <p><strong>1. Start pracy od 08:00:</strong> Wcześniejsze przyjście (np. 07:45) liczy się od 08:00, chyba że w kolumnie „Zgłoszony wcześn. start?” wybierzesz „Tak”.</p>
+        <p><strong>2. Zaokrąglanie minut:</strong> ${roundingRuleDesc}</p>
+        <p><strong>3. Norma dzienna 8:00:</strong> Czas ≥ 8:00 zielony, &lt; 8:00 czerwony. Kolumna „Do odrobienia” pokazuje brakujący czas.</p>
+        <p><strong>4. Miesięczny czas do odrobienia:</strong> Uwzględnia nominał miesiąca pomniejszony o usprawiedliwione nieobecności (urlopy, opiekę, siłę wyższą, bezpłatny, L4) oraz pracę weekendową.</p>
+        <p><strong>5. Soboty i niedziele:</strong> Domyślny status „Czas wolny od pracy”; nieobowiązkowa praca weekendowa liczy się osobno w [hh:mm].</p>
+      `;
     }
 
     function renderMonthView() {
@@ -970,6 +1097,12 @@
         </div>
       `;
 
+      // Rounding Strip
+      document.getElementById('roundingStatusStrip').innerHTML = `
+        <span class="truncate">⏱️ <strong>${getRoundingShortSummary()}</strong></span>
+        <span class="font-bold text-[#0B57D0] shrink-0">Zmień ▾</span>
+      `;
+
       if (appState.subView === 'cards') {
         renderDayCards(mName, rows);
       } else if (appState.subView === 'summary') {
@@ -982,6 +1115,7 @@
     function renderDayCards(mName, rows) {
       const container = document.getElementById('cardsSubView');
       const todayStr = new Date().toISOString().slice(0, 10);
+      const colLabels = getRoundingColumnLabels();
 
       container.innerHTML = rows.map((r, idx) => {
         const m = calcDayMetrics(r);
@@ -1029,7 +1163,7 @@
               </div>
             </div>
 
-            <!-- F: Wejście & G: Wyjście (no -5m/+5m buttons) -->
+            <!-- F: Wejście & G: Wyjście -->
             <div class="grid grid-cols-2 gap-2.5">
               <div class="p-2 rounded-xl bg-[#F6F8FC] border border-[#E1E7F0]">
                 <div class="flex items-center justify-between mb-1">
@@ -1068,7 +1202,7 @@
 
             <!-- Live Computed Metrics -->
             <div id="card-metrics-${idx}" class="grid grid-cols-3 gap-1.5 text-[11px] bg-[#F8FAFD] px-2.5 py-2 rounded-xl border border-[#EEF2F8]">
-              <div><span class="text-[#444746]">Zaokr.:</span> <strong>${m.iStr || '--:--'}–${m.jStr || '--:--'}</strong></div>
+              <div><span class="text-[#444746]">${colLabels.cardPrefix}</span> <strong>${m.iStr || '--:--'}–${m.jStr || '--:--'}</strong></div>
               <div><span class="text-[#444746]">Do odr.:</span> <strong class="${m.toMakeUpMins > 0 ? 'text-rose-600' : 'text-[#1F1F1F]'}">${minsToHHMM(m.toMakeUpMins)}</strong></div>
               <div class="text-right"><span class="text-[#444746]">Po 16 / Nadg.:</span> <strong class="text-[#0B57D0]">${minsToHHMM(m.after16Mins)} / ${minsToHHMM(m.overtimeOrWeekendMins)}</strong></div>
             </div>
@@ -1090,6 +1224,7 @@
     function renderMonthSummaryAndReport(mName, summary) {
       document.getElementById('monthSummaryHeading').textContent = `PODSUMOWANIE – ${mName.toUpperCase()} ${appState.year}`;
       document.getElementById('after16Heading').textContent = `Wykaz dni z pracą po godz. 16:00 oraz zgłoszonym wcześniejszym startem – ${mName} ${appState.year}`;
+      document.getElementById('after16Subheading').textContent = `${getRoundingShortSummary()} • Automatyczny wykaz z eksportem`;
 
       const statsList = [
         ['Dni robocze w miesiącu (R5)', summary.workDaysCount],
@@ -1240,6 +1375,7 @@
     function updateSingleCardLive(mName, idx) {
       const r = appState.months[mName][idx];
       const m = calcDayMetrics(r);
+      const colLabels = getRoundingColumnLabels();
       const badge = document.getElementById(`card-work-${idx}`);
       const metricsBox = document.getElementById(`card-metrics-${idx}`);
       if (badge) {
@@ -1250,7 +1386,7 @@
       }
       if (metricsBox) {
         metricsBox.innerHTML = `
-          <div><span class="text-[#444746]">Zaokr.:</span> <strong>${m.iStr || '--:--'}–${m.jStr || '--:--'}</strong></div>
+          <div><span class="text-[#444746]">${colLabels.cardPrefix}</span> <strong>${m.iStr || '--:--'}–${m.jStr || '--:--'}</strong></div>
           <div><span class="text-[#444746]">Do odr.:</span> <strong class="${m.toMakeUpMins > 0 ? 'text-rose-600' : 'text-[#1F1F1F]'}">${minsToHHMM(m.toMakeUpMins)}</strong></div>
           <div class="text-right"><span class="text-[#444746]">Po 16 / Nadg.:</span> <strong class="text-[#0B57D0]">${minsToHHMM(m.after16Mins)} / ${minsToHHMM(m.overtimeOrWeekendMins)}</strong></div>
         `;
@@ -1280,6 +1416,66 @@
       markDirtyAndPersist(true);
     }
 
+    // --- ROUNDING UI HANDLERS ---
+    function syncRoundingControlsUI() {
+      const cfg = getRoundingCfg();
+      const toggleEl = document.getElementById('roundingEnabledToggle');
+      const detailsBox = document.getElementById('roundingDetailsBox');
+      const modeSel = document.getElementById('roundingModeSelect');
+      const stepSel = document.getElementById('roundingStepSelect');
+      const customRow = document.getElementById('customStepRow');
+      const customInput = document.getElementById('roundingCustomStepInput');
+      const hintEl = document.getElementById('roundingPreviewHint');
+
+      if (!toggleEl) return;
+      toggleEl.checked = cfg.enabled;
+      detailsBox.classList.toggle('opacity-50', !cfg.enabled);
+      detailsBox.classList.toggle('pointer-events-none', !cfg.enabled);
+      modeSel.value = cfg.mode;
+
+      const presets = ['1', '5', '10', '15', '30'];
+      if (presets.includes(String(cfg.step))) {
+        stepSel.value = String(cfg.step);
+        customRow.classList.add('hidden');
+      } else {
+        stepSel.value = 'custom';
+        customRow.classList.remove('hidden');
+        customInput.value = cfg.step;
+      }
+
+      if (!cfg.enabled || cfg.step <= 1) {
+        hintEl.textContent = 'Przykład: 08:01–16:03 → liczone dokładnie 08:01–16:03 (8:02)';
+      } else {
+        const exIn = minsToTimeStr(applyRoundingMins(481, true));   // 08:01
+        const exOut = minsToTimeStr(applyRoundingMins(963, false)); // 16:03
+        hintEl.textContent = `Przykład (krok ${cfg.step}m): 08:01 → ${exIn}, 16:03 → ${exOut}`;
+      }
+    }
+
+    function updateRoundingSetting(key, val) {
+      if (!appState.rounding) appState.rounding = { enabled: true, step: 5, mode: 'strict' };
+      if (key === 'step') {
+        val = Math.max(1, Math.min(60, parseInt(val, 10) || 5));
+      }
+      appState.rounding[key] = val;
+      syncRoundingControlsUI();
+      saveStateToLocalStorage();
+      renderAll();
+      showToast(`Zaktualizowano: ${getRoundingShortSummary()}`);
+    }
+
+    function updateRoundingStepSelect(val) {
+      if (val === 'custom') {
+        document.getElementById('customStepRow').classList.remove('hidden');
+        const curStep = getRoundingCfg().step;
+        document.getElementById('roundingCustomStepInput').value = curStep;
+        document.getElementById('roundingCustomStepInput').focus();
+      } else {
+        document.getElementById('customStepRow').classList.add('hidden');
+        updateRoundingSetting('step', parseInt(val, 10));
+      }
+    }
+
     async function markDirtyAndPersist(rerender = true) {
       appState.dirty = true;
       saveStateToLocalStorage();
@@ -1303,7 +1499,16 @@
         if (!raw) return false;
         const parsed = JSON.parse(raw);
         if (parsed && parsed.months && parsed.months['Styczeń']) {
-          appState = { ...appState, ...parsed };
+          appState = {
+            ...appState,
+            ...parsed,
+            rounding: {
+              enabled: true,
+              step: 5,
+              mode: 'strict',
+              ...(parsed.rounding || {})
+            }
+          };
           return true;
         }
       } catch (e) {}
@@ -1462,12 +1667,36 @@
       return mins / 1440;
     }
 
+    function getExcelFormulasForRow(rNum) {
+      const cfg = getRoundingCfg();
+      const s = cfg.step;
+      let fIn, fOut;
+      if (!cfg.enabled || s <= 1) {
+        fIn = `IF(H${rNum}="","",H${rNum})`;
+        fOut = `IF(G${rNum}="","",G${rNum})`;
+      } else if (cfg.mode === 'nearest') {
+        fIn = `IF(H${rNum}="","",MROUND(H${rNum},TIME(0,${s},0)))`;
+        fOut = `IF(G${rNum}="","",MROUND(G${rNum},TIME(0,${s},0)))`;
+      } else if (cfg.mode === 'favor') {
+        fIn = `IF(H${rNum}="","",FLOOR(H${rNum},TIME(0,${s},0)))`;
+        fOut = `IF(G${rNum}="","",CEILING(G${rNum},TIME(0,${s},0)))`;
+      } else {
+        fIn = `IF(H${rNum}="","",CEILING(H${rNum},TIME(0,${s},0)))`;
+        fOut = `IF(G${rNum}="","",FLOOR(G${rNum},TIME(0,${s},0)))`;
+      }
+      return { fIn, fOut };
+    }
+
     function buildUpdatedWorkbookBuffer() {
       const wb = originalWorkbook || createWorkbookFromScratch(appState.year);
+      const colLabels = getRoundingColumnLabels();
 
       MONTHS_PL.forEach((mName) => {
         const ws = wb.Sheets[mName];
         if (!ws) return;
+        if (ws['I4']) ws['I4'].v = colLabels.inLabel;
+        if (ws['J4']) ws['J4'].v = colLabels.outLabel;
+
         const rows = appState.months[mName] || [];
         rows.forEach((r, idx) => {
           const rIdx = 5 + idx;
@@ -1488,6 +1717,11 @@
             delete ws[`G${rIdx}`];
           }
 
+          // Update I and J formulas so Excel matches the selected rounding setting
+          const { fIn, fOut } = getExcelFormulasForRow(rIdx);
+          ws[`I${rIdx}`] = { t: 'n', f: fIn, z: 'hh:mm' };
+          ws[`J${rIdx}`] = { t: 'n', f: fOut, z: 'hh:mm' };
+
           if (r.notes && r.notes.trim() !== '') {
             ws[`N${rIdx}`] = { t: 's', v: r.notes };
           } else {
@@ -1501,9 +1735,10 @@
 
     function createWorkbookFromScratch(year) {
       const wb = XLSX.utils.book_new();
+      const colLabels = getRoundingColumnLabels();
       const wsSum = XLSX.utils.aoa_to_sheet([
         [`EWIDENCJA CZASU PRACY I URLOPÓW – PODSUMOWANIE ROCZNE (${year})`],
-        ['Start od 08:00 (chyba że zgłoszono wcześniej) • Czas pracy i czas do odrobienia w [hh:mm]']
+        [`Start od 08:00 (chyba że zgłoszono wcześniej) • ${getRoundingShortSummary()}`]
       ]);
       XLSX.utils.book_append_sheet(wb, wsSum, 'Podsumowanie Roczne');
 
@@ -1511,17 +1746,18 @@
         const rows = appState.months[mName] || [];
         const aoa = [
           [`EWIDENCJA CZASU PRACY – ${mName.toUpperCase()} ${year} (GODZINY I MINUTY)`],
-          ["Start od 08:00 (chyba że 'Zgłoszony wcześn. start' = Tak) • Norma dzienna: 8:00"],
+          [`Start od 08:00 (chyba że 'Zgłoszony wcześn. start' = Tak) • ${getRoundingShortSummary()} • Norma: 8:00`],
           [],
-          ['Data', 'Dzień', 'Rodzaj dnia', 'Status dnia', 'Zgłoszony wcześn. start?', 'Wejście (wpisz)', 'Wyjście (wpisz)', 'Start po reg. 08:00', 'Wejście (zaokr. 5m)', 'Wyjście (zaokr. 5m)', 'Czas pracy [hh:mm]', 'Do odrobienia [hh:mm]', 'Weekend / Nadgodziny [hh:mm]', 'Uwagi', 'Czas po 16:00 [hh:mm]']
+          ['Data', 'Dzień', 'Rodzaj dnia', 'Status dnia', 'Zgłoszony wcześn. start?', 'Wejście (wpisz)', 'Wyjście (wpisz)', 'Start po reg. 08:00', colLabels.inLabel, colLabels.outLabel, 'Czas pracy [hh:mm]', 'Do odrobienia [hh:mm]', 'Weekend / Nadgodziny [hh:mm]', 'Uwagi', 'Czas po 16:00 [hh:mm]']
         ];
         rows.forEach((r, idx) => {
           const rNum = 5 + idx;
+          const { fIn, fOut } = getExcelFormulasForRow(rNum);
           aoa.push([
             r.dateStr, r.dayName, r.dayType, r.status, r.earlyStart, null, null,
             { f: `IF(OR(F${rNum}="",G${rNum}=""),"",IF(E${rNum}="Tak",F${rNum},MAX(F${rNum},TIME(8,0,0))))` },
-            { f: `IF(H${rNum}="","",CEILING(H${rNum},TIME(0,5,0)))` },
-            { f: `IF(G${rNum}="","",FLOOR(G${rNum},TIME(0,5,0)))` },
+            { f: fIn },
+            { f: fOut },
             { f: `IF(OR(I${rNum}="",J${rNum}=""),0,MAX(0,ROUND((J${rNum}-I${rNum})*1440,0)/1440))` },
             { f: `IF(AND(C${rNum}="Roboczy",D${rNum}="Praca"),MAX(0,TIME(8,0,0)-K${rNum}),0)` },
             { f: `IF(C${rNum}="Roboczy",MAX(0,K${rNum}-TIME(8,0,0)),K${rNum})` },
@@ -1573,11 +1809,12 @@
     function exportAfter16Excel() {
       const mName = appState.activeTab === 'Podsumowanie Roczne' ? MONTHS_PL[new Date().getMonth()] : appState.activeTab;
       const summary = calcMonthSummary(mName);
+      const colLabels = getRoundingColumnLabels();
 
       const aoa = [
         [`WYKAZ DNI Z PRACĄ PO GODZ. 16:00 ORAZ ZGŁOSZONYM WCZEŚNIEJSZYM STARTEM – ${mName.toUpperCase()} ${appState.year}`],
-        [],
-        ['Lp.', 'Data', 'Dzień', 'Wejście (zaokr. 5m)', 'Wyjście (zaokr. 5m)', 'Czas przed 08:00 [hh:mm]', 'Czas po 16:00 [hh:mm]', 'Razem przed 8 / po 16 [hh:mm]', 'Uwagi']
+        [`Reguła czasu: ${getRoundingShortSummary()}`],
+        ['Lp.', 'Data', 'Dzień', colLabels.inLabel, colLabels.outLabel, 'Czas przed 08:00 [hh:mm]', 'Czas po 16:00 [hh:mm]', 'Razem przed 8 / po 16 [hh:mm]', 'Uwagi']
       ];
 
       summary.after16Rows.forEach((item) => {
@@ -1608,7 +1845,7 @@
 
       const ws = XLSX.utils.aoa_to_sheet(aoa);
       ws['!cols'] = [
-        { wch: 6 }, { wch: 13 }, { wch: 8 }, { wch: 20 }, { wch: 20 },
+        { wch: 6 }, { wch: 13 }, { wch: 8 }, { wch: 22 }, { wch: 22 },
         { wch: 22 }, { wch: 20 }, { wch: 24 }, { wch: 35 }
       ];
       const wb = XLSX.utils.book_new();
@@ -1620,14 +1857,104 @@
       showToast(`Zapisano wykaz Excel: ${fileName}`);
     }
 
-    function exportAfter16Pdf() {
+    function stripPlDiacritics(str) {
+      return String(str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/ł/g, 'l')
+        .replace(/Ł/g, 'L');
+    }
+
+    function buildJsPdfFallback(mName, summary, colLabels, fileName) {
+      const JsPdfCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+      if (!JsPdfCtor) return false;
+      const doc = new JsPdfCtor({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      doc.setFontSize(13);
+      doc.setTextColor(11, 87, 208);
+      doc.text(stripPlDiacritics('WYKAZ DNI Z PRACA PO GODZ. 16:00 ORAZ ZGLOSZONYM WCZESNIEJSZYM STARTEM'), 12, 14);
+      doc.setFontSize(9.5);
+      doc.setTextColor(75, 85, 99);
+      doc.text(
+        stripPlDiacritics(`Okres: ${mName} ${appState.year} | ${getRoundingShortSummary()} | Data: ${new Date().toLocaleDateString('pl-PL')}`),
+        12,
+        20
+      );
+
+      const headers = ['Lp.', 'Data', 'Dzien', stripPlDiacritics(colLabels.inLabel), stripPlDiacritics(colLabels.outLabel), 'Przed 08:00', 'Po 16:00', 'Razem', 'Uwagi'];
+      const colWidths = [10, 24, 14, 34, 34, 24, 24, 24, 86];
+      let y = 27;
+
+      doc.setFillColor(237, 242, 250);
+      doc.setTextColor(4, 30, 73);
+      doc.setFontSize(8.5);
+      let x = 12;
+      headers.forEach((h, i) => {
+        doc.rect(x, y, colWidths[i], 7, 'F');
+        doc.rect(x, y, colWidths[i], 7, 'S');
+        doc.text(h, x + 1.5, y + 4.7);
+        x += colWidths[i];
+      });
+      y += 7;
+
+      doc.setTextColor(17, 24, 39);
+      const dataRows = summary.after16Rows.length === 0
+        ? [['-', 'Brak wpisow w wybranym miesiacu', '', '', '', '', '', '', '']]
+        : summary.after16Rows.map((item) => [
+            String(item.lp),
+            item.dateStr,
+            stripPlDiacritics(item.dayName),
+            item.inEffStr,
+            item.outEffStr,
+            minsToHHMM(item.before8Mins),
+            minsToHHMM(item.after16Mins),
+            minsToHHMM(item.totalExtraMins),
+            stripPlDiacritics(item.notes)
+          ]);
+
+      dataRows.push([
+        'RAZEM',
+        '',
+        stripPlDiacritics(`${summary.after16DaysCount} dni`),
+        '',
+        '',
+        minsToHHMM(summary.sumBefore8Mins),
+        minsToHHMM(summary.sumAfter16Mins),
+        minsToHHMM(summary.sumBefore8Mins + summary.sumAfter16Mins),
+        ''
+      ]);
+
+      dataRows.forEach((r, rIdx) => {
+        if (y > 192) {
+          doc.addPage();
+          y = 14;
+        }
+        const isTotal = rIdx === dataRows.length - 1;
+        x = 12;
+        r.forEach((cell, cIdx) => {
+          if (isTotal) {
+            doc.setFillColor(237, 242, 250);
+            doc.rect(x, y, colWidths[cIdx], 6.5, 'F');
+          }
+          doc.rect(x, y, colWidths[cIdx], 6.5, 'S');
+          doc.text(String(cell || '').slice(0, 44), x + 1.5, y + 4.4);
+          x += colWidths[cIdx];
+        });
+        y += 6.5;
+      });
+
+      doc.save(fileName);
+      return true;
+    }
+
+    async function exportAfter16Pdf() {
       const mName = appState.activeTab === 'Podsumowanie Roczne' ? MONTHS_PL[new Date().getMonth()] : appState.activeTab;
       const summary = calcMonthSummary(mName);
-      const safeMonth = mName.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'L');
+      const colLabels = getRoundingColumnLabels();
+      const safeMonth = stripPlDiacritics(mName);
       const fileName = `Wykaz_po16_${safeMonth}_${appState.year}.pdf`;
 
       const rowsHtml = summary.after16Rows.length === 0
-        ? `<tr><td colspan="9" style="text-align:center;padding:12px;">Brak wpisów w wybranym miesiącu</td></tr>`
+        ? `<tr><td colspan="9" style="text-align:center;padding:12px;border:1px solid #cbd5e1;">Brak wpisów w wybranym miesiącu</td></tr>`
         : summary.after16Rows.map((item) => `
           <tr>
             <td style="border:1px solid #cbd5e1;padding:6px;">${item.lp}</td>
@@ -1642,21 +1969,33 @@
           </tr>
         `).join('');
 
+      const host = document.createElement('div');
+      host.style.position = 'fixed';
+      host.style.left = '0';
+      host.style.top = '0';
+      host.style.width = '1050px';
+      host.style.background = '#FFFFFF';
+      host.style.zIndex = '-1';
+      host.style.opacity = '1';
+      host.style.pointerEvents = 'none';
+
       const wrapper = document.createElement('div');
       wrapper.style.padding = '16px';
-      wrapper.style.fontFamily = 'Arial, sans-serif';
+      wrapper.style.width = '1020px';
+      wrapper.style.background = '#FFFFFF';
+      wrapper.style.fontFamily = 'Arial, Helvetica, sans-serif';
       wrapper.style.color = '#111827';
       wrapper.innerHTML = `
         <h2 style="font-size:15px;margin:0 0 4px 0;color:#0B57D0;">WYKAZ DNI Z PRACĄ PO GODZ. 16:00 ORAZ ZGŁOSZONYM WCZEŚNIEJSZYM STARTEM</h2>
-        <p style="font-size:12px;margin:0 0 12px 0;color:#4b5563;">Okres: <strong>${mName} ${appState.year}</strong> • Wygenerowano: ${new Date().toLocaleDateString('pl-PL')}</p>
-        <table style="width:100%;border-collapse:collapse;font-size:11px;">
+        <p style="font-size:12px;margin:0 0 12px 0;color:#4b5563;">Okres: <strong>${mName} ${appState.year}</strong> • ${getRoundingShortSummary()} • Wygenerowano: ${new Date().toLocaleDateString('pl-PL')}</p>
+        <table style="width:100%;border-collapse:collapse;font-size:11px;background:#FFFFFF;">
           <thead>
             <tr style="background:#EDF2FA;color:#041E49;">
               <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Lp.</th>
               <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Data</th>
               <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Dzień</th>
-              <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Wejście (zaokr. 5m)</th>
-              <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">Wyjście (zaokr. 5m)</th>
+              <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">${colLabels.inLabel}</th>
+              <th style="border:1px solid #cbd5e1;padding:6px;text-align:left;">${colLabels.outLabel}</th>
               <th style="border:1px solid #cbd5e1;padding:6px;text-align:right;">Przed 08:00</th>
               <th style="border:1px solid #cbd5e1;padding:6px;text-align:right;">Po 16:00</th>
               <th style="border:1px solid #cbd5e1;padding:6px;text-align:right;">Razem</th>
@@ -1680,15 +2019,39 @@
         </table>
       `;
 
-      html2pdf().set({
-        margin: 10,
-        filename: fileName,
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2 },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
-      }).from(wrapper).save().then(() => {
-        showToast(`Zapisano PDF: ${fileName}`);
-      });
+      host.appendChild(wrapper);
+      document.body.appendChild(host);
+
+      try {
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        if (typeof html2pdf === 'function') {
+          await html2pdf().set({
+            margin: 10,
+            filename: fileName,
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: {
+              scale: 2,
+              useCORS: true,
+              backgroundColor: '#FFFFFF',
+              scrollX: 0,
+              scrollY: 0,
+              windowWidth: 1050
+            },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
+          }).from(wrapper).save();
+          showToast(`Zapisano PDF: ${fileName}`);
+        } else if (buildJsPdfFallback(mName, summary, colLabels, fileName)) {
+          showToast(`Zapisano PDF: ${fileName}`);
+        }
+      } catch (err) {
+        if (buildJsPdfFallback(mName, summary, colLabels, fileName)) {
+          showToast(`Zapisano PDF: ${fileName}`);
+        } else {
+          showToast('Błąd podczas generowania PDF');
+        }
+      } finally {
+        if (host.parentNode) host.parentNode.removeChild(host);
+      }
     }
 
     // --- NAVIGATION & HELPERS ---
@@ -1727,6 +2090,7 @@
     function toggleMoreModal(show) {
       document.getElementById('moreModal').classList.toggle('hidden', !show);
       if (show) {
+        syncRoundingControlsUI();
         document.getElementById('autoSaveToggle').checked = appState.autoSave;
         document.getElementById('newTemplateYearInput').value = appState.year;
       }
@@ -1750,7 +2114,7 @@
     }
 
     // --- APP UPDATE CHECKER (GITHUB PAGES) ---
-    const APP_VERSION = '1.1.0';
+    const APP_VERSION = '1.2.1';
     const REMOTE_APP_URL = 'https://robertskot.github.io/EwidencjaCzasuPracy/index.html';
 
     async function checkForUpdates(manual = false) {
