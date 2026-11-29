@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>EWIDENCJA CZASU PRACY</title>
-  <meta name="app-version" content="1.2.1" />
+  <meta name="app-version" content="1.2.2" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
 
@@ -203,7 +203,7 @@
 
       <!-- Monthly Breakdown Table -->
       <div class="bg-white rounded-2xl p-4 border border-[#DCE3F0] shadow-xs">
-        <h3 class="text-sm font-bold text-[#041E49] mb-2.5">Zestawienie miesięczne (A–N)</h3>
+        <h3 class="text-sm font-bold text-[#041E49] mb-2.5">Zestawienie miesięczne</h3>
         <div class="excel-table-wrap">
           <table class="excel-table">
             <thead>
@@ -244,7 +244,7 @@
           📊 Podsum. i Wykaz
         </button>
         <button data-subview="table" onclick="switchSubView('table')" class="subtab-btn py-2 px-2 rounded-xl text-xs transition text-center subtab-inactive">
-          📋 Tabela (A–O)
+          📋 Tabela
         </button>
       </div>
 
@@ -260,7 +260,7 @@
       <!-- SUBVIEW 2: MONTH SUMMARY (R5:R22) + AFTER 16:00 REPORT -->
       <div id="summarySubView" class="hidden space-y-4">
         <div class="bg-white rounded-2xl p-4 border border-[#DCE3F0]">
-          <h3 id="monthSummaryHeading" class="text-sm font-bold text-[#041E49] mb-2.5">Podsumowanie miesiąca (R5:R22)</h3>
+          <h3 id="monthSummaryHeading" class="text-sm font-bold text-[#041E49] mb-2.5">Podsumowanie miesiąca</h3>
           <div class="excel-table-wrap">
             <table class="excel-table">
               <thead>
@@ -447,7 +447,7 @@
 
       <div class="pt-1 border-t border-[#EEF2F8] flex items-center justify-between gap-2">
         <div class="text-[11px] text-[#444746]">
-          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.2.1</strong>
+          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.2.2</strong>
         </div>
         <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
           🔄 Sprawdź aktualizacje
@@ -1150,24 +1150,24 @@
 
             <div class="grid grid-cols-12 gap-2 items-center">
               <div class="col-span-8">
-                <label class="block text-[10px] font-semibold text-[#444746] mb-0.5">Status dnia (D)</label>
+                <label class="block text-[10px] font-semibold text-[#444746] mb-0.5">Status dnia</label>
                 <select onchange="updateRowField('${mName}', ${idx}, 'status', this.value, true)" class="w-full py-2 px-2.5 rounded-xl bg-[#F6F8FC] border border-[#DCE3F0] text-xs font-semibold text-[#1F1F1F]">
                   ${statusOptsHtml}
                 </select>
               </div>
               <div class="col-span-4">
-                <label class="block text-[10px] font-semibold text-[#444746] mb-0.5">Wcześn. start (E)</label>
+                <label class="block text-[10px] font-semibold text-[#444746] mb-0.5">Wcześn. start</label>
                 <button type="button" onclick="toggleEarlyStart('${mName}', ${idx})" class="w-full py-2 px-2 rounded-xl border text-xs font-bold transition ${r.earlyStart === 'Tak' ? 'bg-[#0B57D0] text-white border-[#0B57D0]' : 'bg-[#F6F8FC] text-[#444746] border-[#DCE3F0]'}">
                   ${r.earlyStart === 'Tak' ? '✓ Tak' : 'Nie'}
                 </button>
               </div>
             </div>
 
-            <!-- F: Wejście & G: Wyjście -->
+            <!-- Wejście & Wyjście -->
             <div class="grid grid-cols-2 gap-2.5">
               <div class="p-2 rounded-xl bg-[#F6F8FC] border border-[#E1E7F0]">
                 <div class="flex items-center justify-between mb-1">
-                  <span class="text-[10px] font-bold text-[#041E49]">F: Wejście</span>
+                  <span class="text-[10px] font-bold text-[#041E49]">Wejście</span>
                   <div class="flex items-center gap-1">
                     <button type="button" onclick="setNowTime('${mName}', ${idx}, 'inTime')" class="px-1.5 py-0.5 rounded bg-[#D3E3FD] text-[#041E49] text-[10px] font-bold">Teraz</button>
                     <button type="button" onclick="clearTime('${mName}', ${idx}, 'inTime')" class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-bold">✕</button>
@@ -1184,7 +1184,7 @@
 
               <div class="p-2 rounded-xl bg-[#F6F8FC] border border-[#E1E7F0]">
                 <div class="flex items-center justify-between mb-1">
-                  <span class="text-[10px] font-bold text-[#041E49]">G: Wyjście</span>
+                  <span class="text-[10px] font-bold text-[#041E49]">Wyjście</span>
                   <div class="flex items-center gap-1">
                     <button type="button" onclick="setNowTime('${mName}', ${idx}, 'outTime')" class="px-1.5 py-0.5 rounded bg-[#D3E3FD] text-[#041E49] text-[10px] font-bold">Teraz</button>
                     <button type="button" onclick="clearTime('${mName}', ${idx}, 'outTime')" class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-bold">✕</button>
@@ -1211,7 +1211,7 @@
               <input
                 type="text"
                 value="${(r.notes || '').replace(/"/g, '&quot;')}"
-                placeholder="Uwagi (kolumna N)..."
+                placeholder="Uwagi..."
                 onchange="updateRowField('${mName}', ${idx}, 'notes', this.value, false)"
                 class="w-full py-1.5 px-2.5 rounded-xl bg-[#F6F8FC] border border-[#E1E7F0] text-xs text-[#1F1F1F]"
               />
@@ -1227,24 +1227,24 @@
       document.getElementById('after16Subheading').textContent = `${getRoundingShortSummary()} • Automatyczny wykaz z eksportem`;
 
       const statsList = [
-        ['Dni robocze w miesiącu (R5)', summary.workDaysCount],
-        ['Nominalny czas pracy [hh:mm] (R6)', minsToHHMM(summary.nominalMins)],
-        ['Przepracowane w dni robocze [hh:mm] (R7)', minsToHHMM(summary.workedWorkdaysMins)],
-        ['Praca w weekendy (dodatkowa) [hh:mm] (R8)', minsToHHMM(summary.workedWeekendMins)],
-        ['Łącznie przepracowany czas [hh:mm] (R9)', minsToHHMM(summary.totalWorkedMins)],
-        ['Czas do odrobienia w miesiącu [hh:mm] (R10)', minsToHHMM(summary.monthToMakeUpMins)],
-        ['Bilans czasu (praca vs nominał) [hh:mm] (R11)', minsToHHMM(summary.monthBalanceMins, true)],
-        ['Urlop wypoczynkowy (dni) (R12)', summary.vacRegular],
-        ['Urlop na żądanie (dni) (R13)', summary.vacOnDemand],
-        ['Opieka nad dzieckiem (dni) (R14)', summary.childCare],
-        ['Konieczność wyższa (dni) (R15)', summary.forceMajeure],
-        ['Urlop bezpłatny (dni) (R16)', summary.unpaidLeave],
-        ['Zwolnienie lekarskie L4 (dni) (R17)', summary.sickLeaveL4],
-        ['Dni z pełnym wymiarem (≥ 8:00) (R18)', summary.fullDaysCount],
-        ['Dni poniżej normy (< 8:00, Praca) (R19)', summary.underNormDaysCount],
-        ['Dni po 16:00 / wcześn. start (R20)', summary.after16DaysCount],
-        ['Łączny czas po 16:00 [hh:mm] (R21)', minsToHHMM(summary.sumAfter16Mins)],
-        ['Czas wcześn. startu (przed 8:00) (R22)', minsToHHMM(summary.sumBefore8Mins)]
+        ['Dni robocze w miesiącu', summary.workDaysCount],
+        ['Nominalny czas pracy [hh:mm]', minsToHHMM(summary.nominalMins)],
+        ['Przepracowane w dni robocze [hh:mm]', minsToHHMM(summary.workedWorkdaysMins)],
+        ['Praca w weekendy (dodatkowa) [hh:mm]', minsToHHMM(summary.workedWeekendMins)],
+        ['Łącznie przepracowany czas [hh:mm]', minsToHHMM(summary.totalWorkedMins)],
+        ['Czas do odrobienia w miesiącu [hh:mm]', minsToHHMM(summary.monthToMakeUpMins)],
+        ['Bilans czasu (praca vs nominał) [hh:mm]', minsToHHMM(summary.monthBalanceMins, true)],
+        ['Urlop wypoczynkowy (dni)', summary.vacRegular],
+        ['Urlop na żądanie (dni)', summary.vacOnDemand],
+        ['Opieka nad dzieckiem (dni)', summary.childCare],
+        ['Konieczność wyższa (dni)', summary.forceMajeure],
+        ['Urlop bezpłatny (dni)', summary.unpaidLeave],
+        ['Zwolnienie lekarskie L4 (dni)', summary.sickLeaveL4],
+        ['Dni z pełnym wymiarem (≥ 8:00)', summary.fullDaysCount],
+        ['Dni poniżej normy (< 8:00, Praca)', summary.underNormDaysCount],
+        ['Dni po 16:00 / wcześn. start', summary.after16DaysCount],
+        ['Łączny czas po 16:00 [hh:mm]', minsToHHMM(summary.sumAfter16Mins)],
+        ['Czas wcześn. startu (przed 8:00)', minsToHHMM(summary.sumBefore8Mins)]
       ];
 
       document.getElementById('monthStatsTbody').innerHTML = statsList.map(([label, val]) => `
@@ -2114,7 +2114,7 @@
     }
 
     // --- APP UPDATE CHECKER (GITHUB PAGES) ---
-    const APP_VERSION = '1.2.1';
+    const APP_VERSION = '1.2.2';
     const REMOTE_APP_URL = 'https://robertskot.github.io/EwidencjaCzasuPracy/index.html';
 
     async function checkForUpdates(manual = false) {
