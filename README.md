@@ -1,18 +1,18 @@
 # EWIDENCJA CZASU PRACY
 
-Aplikacja internetowa (PWA) do prowadzenia wieloletniej ewidencji czasu pracy, nadgodzin, pracy po godzinach oraz bilansu urlopów na podstawie plików **Excel (`.xlsx` / `.xls`)** — zaprojektowana z myślą o wygodnej obsłudze zarówno na smartfonie (np. w Chrome na Androidzie), jak i na komputerze[span_1](start_span)[span_1](end_span).
+Aplikacja internetowa (PWA) do prowadzenia wieloletniej ewidencji czasu pracy, nadgodzin, pracy po godzinach oraz bilansu urlopów na podstawie plików **Excel (`.xlsx` / `.xls`)** — zaprojektowana z myślą o wygodnej obsłudze zarówno na smartfonie (np. w Chrome na Androidzie), jak i na komputerze.
 
 > **Wersja aplikacji:** `1.2.6`  
-> **Hostowanie (PWA / GitHub Pages):** `https://robertskot.github.io/EwidencjaCzasuPracy/`[span_2](start_span)[span_2](end_span)
+> **Hostowanie (PWA / GitHub Pages):** `https://robertskot.github.io/EwidencjaCzasuPracy/`
 
 ---
 
 ## Najważniejsze funkcje
 
-* **Wieloletnia struktura arkusza:** zakładka **Podsumowanie Roczne** oraz 12 arkuszy miesięcznych (**Styczeń – Grudzień**) z automatycznym rozpoznawaniem weekendów i polskich świąt (w tym ruchomych)[span_3](start_span)[span_3](end_span).
+* **Wieloletnia struktura arkusza:** zakładka **Podsumowanie Roczne** oraz 12 arkuszy miesięcznych (**Styczeń – Grudzień**) z automatycznym rozpoznawaniem weekendów i polskich świąt (w tym ruchomych).
 * **Trzy widoki każdego miesiąca:**
-  * **📱 Dni (Karty)** — wygodne karty dzienne na telefon z szybkimi przyciskami **Teraz** i **✕**, wyborem statusu dnia, przełącznikiem wcześniejszego startu oraz podglądem przeliczonych wartości na żywo[span_4](start_span)[span_4](end_span).
-  * **📊 Podsum. i Wykaz** — pełne podsumowanie miesięczne (nominał, przepracowany czas, czas do odrobienia, bilans, nieobecności) oraz automatyczny **Wykaz dni z pracą po godz. 16:00 oraz zgłoszonym wcześniejszym startem**[span_5](start_span)[span_5](end_span).
+  * **📱 Dni (Karty)** — wygodne karty dzienne na telefon z szybkimi przyciskami **Teraz** i **✕**, wyborem statusu dnia, przełącznikiem wcześniejszego startu oraz podglądem przeliczonych wartości na żywo
+  * Podsum. i Wykaz** — pełne podsumowanie miesięczne (nominał, przepracowany czas, czas do odrobienia, bilans, nieobecności) oraz automatyczny **Wykaz dni z pracą po godz. 16:00 oraz zgłoszonym wcześniejszym startem**.
   * **📋 Tabela** — pełny widok tabelaryczny z zamrożonymi pierwszymi kolumnami i wierszem sum[span_6](start_span)[span_6](end_span).
 * **Elastyczne zaokrąglanie minut:** możliwość włączenia/wyłączenia zaokrąglania, wyboru kroku (np. `1`, `5`, `10`, `15`, `30` min lub własna wartość `1–60` min) oraz sposobu zaokrąglania (*na niekorzyść: Wej. ↑ / Wyj. ↓*, *do najbliższej*, *na korzyść: Wej. ↓ / Wyj. ↑*) — z synchronizacją formuł przy eksporcie do `.xlsx`[span_7](start_span)[span_7](end_span).
 * **Bezpośrednie nadpisywanie pliku `.xlsx`:** obsługa `File System Access API` (`showOpenFilePicker` / `createWritable`) w obsługiwanych przeglądarkach pozwala nadpisywać otwarty plik bez tworzenia duplikatów typu `(1)`, `(2)`, z automatycznym zapisem kopii zapasowej w `localStorage`[span_8](start_span)[span_8](end_span).
