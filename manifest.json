@@ -1,9 +1,25 @@
 {
   "name": "Ewidencja Czasu Pracy",
-  "short_name": "Ewidencja CP",
+  "short_name": "Czas Pracy",
+  "description": "Wieloletni arkusz czasu pracy i urlopów (.xlsx)",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#f1f5f9",
-  "theme_color": "#1e3a8a",
-  "description": "Aplikacja PWA do ewidencji czasu pracy i eksportu podsumowań do Excel oraz PDF."
+  "orientation": "portrait",
+  "background_color": "#F6F8FC",
+  "theme_color": "#0B57D0",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
 }
