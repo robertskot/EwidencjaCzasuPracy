@@ -1,8 +1,18 @@
-EWIDENCJA CZASU PRACY — Instrukcja
-1. Instalacja jako aplikacja w Chrome: Otwórz stronę w Chrome na Androidzie → dotknij ikony ⋮ w prawym górnym rogu → wybierz „Zainstaluj aplikację” (lub kliknij przycisk 📲 Zainstaluj na górnym pasku).
+# Ewidencja Czasu Pracy — Wersja Podstawowa i Rozszerzona
 
-2. Nadpisywanie pliku .xlsx: Użyj 📂 Otwórz plik i wskaż swój plik Excela. Przycisk 💾 Nadpisz plik zapisze zmiany bezpośrednio w tym samym pliku bez tworzenia kopii (1), (2).
+Kompletny pakiet plików PWA gotowy do wdrożenia na GitHub Pages lub uruchomienia lokalnie.
 
-3. Ustawienia zaokrąglania minut: W menu ⋮ Więcej (lub klikając pasek reguły nad kartami dni) możesz całkowicie wyłączyć zaokrąglanie minut albo ustawić własny krok (np. 5, 10, 15 min) i kierunek (na niekorzyść, do najbliższej minuty lub na korzyść). Zmiany aktualizują również formuły przy eksporcie do Excela.
+## Zawartość archiwum
+- `index.html` — struktura interfejsu (wybór roku/miesiąca, wczytywanie pliku `.xlsx`, przełącznik wersji aplikacji, przyciski eksportu).
+- `style.css` — responsywne style dostosowane do urządzeń mobilnych (Android PWA) oraz desktopowych.
+- `app.js` — logika wczytywania arkuszy Excel oraz generowania plików `.xlsx` (SheetJS) i `.pdf` (jsPDF + AutoTable).
+- `manifest.json` — manifest Progressive Web App.
+- `sw.js` — Service Worker umożliwiający pracę offline.
 
-4. Osobny eksport wykazu po 16:00: W zakładce 📊 Podsum. i Wykaz możesz wyeksportować wykaz godzin po 16:00 i wcześniejszych startów do osobnego pliku Excel (.xlsx) lub PDF (.pdf).
+## Zakres funkcji obu wersji
+1. **Wersja podstawowa (`basic`):**
+   - Eksport podsumowania miesiąca do **Excel (`.xlsx`)** oraz **PDF (`.pdf`)** zawierający **wyłącznie** dane z zakładki **`Podsum. i Wykaz`** z wybranego miesiąca.
+2. **Wersja rozszerzona (`extended`):**
+   - Eksport obu wariantów podsumowania miesiąca do **Excel (`.xlsx`)** oraz **PDF (`.pdf`)**:
+     - **Wariant 1:** tylko zakładka **`Podsum. i Wykaz`**.
+     - **Wariant 2:** komplet zakładek **`Podsum. i Wykaz`** oraz **`Tabela`**.
