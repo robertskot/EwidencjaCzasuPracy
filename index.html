@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>EWIDENCJA CZASU PRACY</title>
-  <meta name="app-version" content="1.3.7" />
+  <meta name="app-version" content="1.3.8" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
 
@@ -616,7 +616,7 @@
 
       <div class="pt-1 border-t border-[#EEF2F8] flex items-center justify-between gap-2">
         <div class="text-[11px] text-[#444746]">
-          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.3.7</strong>
+          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.3.8</strong>
         </div>
         <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
           🔄 Sprawdź aktualizacje
@@ -1886,26 +1886,27 @@
     let autoReconnectInFlight = false;
     let lastAutoReconnectAttempt = 0;
 
+    async function loadFileFromHandle(handle, isAuto = true) {
+      const file = await handle.getFile();
+      const buf = await file.arrayBuffer();
+      parseExcelArrayBuffer(buf, file.name);
+      setConnectedBannerState(file.name);
+      showToast(isAuto ? `Automatycznie połączono z: ${file.name}` : `Połączono z: ${file.name}`);
+      return true;
+    }
+
     async function tryAutoConnectSavedHandle(handle, fromUserGesture = false) {
       if (!handle) return false;
       if (autoReconnectInFlight) return false;
       autoReconnectInFlight = true;
       lastAutoReconnectAttempt = Date.now();
       try {
-        let perm = 'prompt';
-        if (handle.queryPermission) {
-          perm = await handle.queryPermission({ mode: 'readwrite' });
-        }
+        let perm = handle.queryPermission ? await handle.queryPermission({ mode: 'readwrite' }) : 'granted';
         if (perm !== 'granted' && fromUserGesture && handle.requestPermission) {
           perm = await handle.requestPermission({ mode: 'readwrite' });
         }
         if (perm === 'granted') {
-          const file = await handle.getFile();
-          const buf = await file.arrayBuffer();
-          parseExcelArrayBuffer(buf, file.name);
-          setConnectedBannerState(file.name);
-          showToast(`Automatycznie połączono z: ${file.name}`);
-          return true;
+          return await loadFileFromHandle(handle, true);
         }
       } catch (e) {
         return false;
@@ -1915,30 +1916,53 @@
       return false;
     }
 
-    async function reconnectFileHandle(fromAutoGesture = false) {
-      if (!activeFileHandle) {
-        if (!fromAutoGesture) return openExcelFile();
-        return;
-      }
-      const ok = await tryAutoConnectSavedHandle(activeFileHandle, true);
-      if (!ok && !fromAutoGesture) {
-        openExcelFile();
-      }
+    // Wywoływane natychmiast w synchronicznym początku zdarzenia użytkownika,
+    // aby zachować aktywację gestu przeglądarki przed jakimkolwiek await.
+    function triggerDirectGestureReconnect() {
+      if (!activeFileHandle) return;
+      const alreadyConnected = document.getElementById('reconnectBanner')?.classList.contains('banner-connected');
+      if (alreadyConnected) return;
+      if (autoReconnectInFlight) return;
+      if (Date.now() - lastAutoReconnectAttempt < 800) return;
+      if (typeof activeFileHandle.requestPermission !== 'function') return;
+
+      autoReconnectInFlight = true;
+      lastAutoReconnectAttempt = Date.now();
+      activeFileHandle.requestPermission({ mode: 'readwrite' })
+        .then(async (perm) => {
+          if (perm === 'granted') {
+            await loadFileFromHandle(activeFileHandle, true);
+          } else {
+            setPendingReconnectBannerState(activeFileHandle.name || appState.fileName);
+          }
+        })
+        .catch(() => {
+          setPendingReconnectBannerState(activeFileHandle.name || appState.fileName);
+        })
+        .finally(() => {
+          autoReconnectInFlight = false;
+        });
     }
 
-    // Automatycznie łączy przy starcie (gdy uprawnienie jest już przyznane)
-    // oraz przy pierwszym geście/powrocie do aplikacji (gdy przeglądarka wymaga gestu dla requestPermission)
-    ['pointerdown', 'touchstart', 'click', 'keydown'].forEach((evtName) => {
-      document.addEventListener(evtName, async () => {
-        if (!activeFileHandle) return;
-        const alreadyConnected = document.getElementById('reconnectBanner')?.classList.contains('banner-connected');
-        if (alreadyConnected) return;
-        if (Date.now() - lastAutoReconnectAttempt < 600) return;
-        const ok = await tryAutoConnectSavedHandle(activeFileHandle, true);
-        if (!ok) {
-          setPendingReconnectBannerState(activeFileHandle.name || appState.fileName);
+    async function reconnectFileHandle() {
+      if (!activeFileHandle) {
+        return openExcelFile();
+      }
+      try {
+        let perm = activeFileHandle.queryPermission ? await activeFileHandle.queryPermission({ mode: 'readwrite' }) : 'granted';
+        if (perm !== 'granted' && activeFileHandle.requestPermission) {
+          perm = await activeFileHandle.requestPermission({ mode: 'readwrite' });
         }
-      }, { passive: true });
+        if (perm === 'granted') {
+          await loadFileFromHandle(activeFileHandle, false);
+          return;
+        }
+      } catch (e) {}
+      openExcelFile();
+    }
+
+    ['pointerdown', 'keydown'].forEach((evtName) => {
+      document.addEventListener(evtName, triggerDirectGestureReconnect, { passive: true });
     });
 
     function excelSerialToTimeStr(val) {
@@ -3231,7 +3255,7 @@
     }
 
     // --- APP UPDATE CHECKER (GITHUB PAGES) ---
-    const APP_VERSION = '1.3.7';
+    const APP_VERSION = '1.3.8';
     const REMOTE_APP_URL = 'https://robertskot.github.io/EwidencjaCzasuPracy/index.html';
 
     function parseVersionParts(verStr) {
