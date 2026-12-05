@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>EWIDENCJA CZASU PRACY</title>
-  <meta name="app-version" content="1.3.0" />
+  <meta name="app-version" content="1.3.1" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
 
@@ -539,6 +539,18 @@
       <div class="w-10 h-1 bg-gray-300 rounded-full mx-auto mb-1"></div>
       <h3 class="text-base font-bold text-[#041E49]">Opcje skoroszytu i eksportu</h3>
 
+      <!-- VACATION QUOTA SETTING CARD -->
+      <div class="p-3.5 rounded-2xl bg-[#F6F8FC] border border-[#DCE3F0] flex items-center justify-between gap-3">
+        <div>
+          <div class="text-xs font-bold text-[#041E49]">🏖️ Wymiar urlopu wypoczynkowego</div>
+          <div class="text-[11px] text-[#444746]">21 dni (< 10 lat stażu) lub 26 dni (≥ 10 lat stażu)</div>
+        </div>
+        <select id="vacationQuotaSelect" onchange="updateVacationQuota(this.value)" class="py-2 px-2.5 rounded-xl bg-white border border-[#DCE3F0] text-xs font-bold text-[#1F1F1F] shrink-0">
+          <option value="26">26 dni (≥ 10 lat)</option>
+          <option value="21">21 dni (< 10 lat)</option>
+        </select>
+      </div>
+
       <!-- ROUNDING SETTINGS CARD -->
       <div class="p-3.5 rounded-2xl bg-[#F6F8FC] border border-[#DCE3F0] space-y-2.5">
         <div class="flex items-center justify-between gap-2">
@@ -616,7 +628,7 @@
 
       <div class="pt-1 border-t border-[#EEF2F8] flex items-center justify-between gap-2">
         <div class="text-[11px] text-[#444746]">
-          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.3.0</strong>
+          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.3.1</strong>
         </div>
         <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
           🔄 Sprawdź aktualizacje
@@ -679,6 +691,7 @@
       subView: 'cards',
       autoSave: false,
       dirty: false,
+      vacationDaysQuota: 26,
       rounding: {
         enabled: true,
         step: 5,
@@ -952,13 +965,19 @@
       };
     }
 
+    function getVacationQuota() {
+      const q = parseInt(appState.vacationDaysQuota, 10);
+      return q === 21 ? 21 : 26;
+    }
+
     function getStatusAvailability(status, currentRowStatus, usage) {
       if (status === currentRowStatus) return { allowed: true };
+      const vacQuota = getVacationQuota();
       if (status === 'Urlop wypoczynkowy') {
-        if (usage.vacTotal >= 26) {
+        if (usage.vacTotal >= vacQuota) {
           return {
             allowed: false,
-            reason: 'Wykorzystano już pełny roczny limit urlopu wypoczynkowego (26/26 dni, wliczając urlop na żądanie).'
+            reason: `Wykorzystano już pełny roczny limit urlopu wypoczynkowego (${vacQuota}/${vacQuota} dni, wliczając urlop na żądanie).`
           };
         }
       } else if (status === 'Urlop na żądanie') {
@@ -968,10 +987,10 @@
             reason: 'Wykorzystano już maksymalny roczny limit urlopu na żądanie (4/4 dni).'
           };
         }
-        if (usage.vacTotal >= 26) {
+        if (usage.vacTotal >= vacQuota) {
           return {
             allowed: false,
-            reason: 'Brak wolnych dni w rocznej puli urlopu wypoczynkowego (wykorzystano 26/26 dni, z której pochodzi urlop na żądanie).'
+            reason: `Brak wolnych dni w rocznej puli urlopu wypoczynkowego (wykorzystano ${vacQuota}/${vacQuota} dni, z której pochodzi urlop na żądanie).`
           };
         }
       } else if (status === 'Opieka nad dzieckiem') {
@@ -1285,9 +1304,9 @@
         : `Art. 130 § 2 KP (w roku ${appState.year} brak świąt przypadających w sobotę)`;
 
       const leaveItems = [
-        { name: 'Urlop wypoczynkowy (łącznie)', pool: 26, used: totVacAll, rem: 26 - totVacAll, note: 'Zawiera urlop zwykły oraz na żądanie', bold: true },
+        { name: 'Urlop wypoczynkowy (łącznie)', pool: getVacationQuota(), used: totVacAll, rem: getVacationQuota() - totVacAll, note: `Zawiera urlop zwykły oraz na żądanie (limit: ${getVacationQuota()} dni)`, bold: true },
         { name: '  • w tym: Urlop wypoczynkowy zwykły', pool: '-', used: totVacReg, rem: '-', note: 'Zliczany z arkuszy miesięcznych' },
-        { name: '  • w tym: Urlop na żądanie (max 4 dni)', pool: 4, used: totVacDemand, rem: 4 - totVacDemand, note: 'Wchodzi w pulę 26 dni urlopu wypoczynkowego' },
+        { name: '  • w tym: Urlop na żądanie (max 4 dni)', pool: 4, used: totVacDemand, rem: 4 - totVacDemand, note: `Wchodzi w pulę ${getVacationQuota()} dni urlopu wypoczynkowego` },
         { name: 'Dzień wolny za święto w sobotę (art. 130 § 2 KP)', pool: satPool, used: totSatHolidayOff, rem: satPool - totSatHolidayOff, note: satNote },
         { name: 'Opieka nad dzieckiem (art. 188 KP)', pool: 2, used: totCare, rem: 2 - totCare, note: '2 dni w roku kalendarzowym' },
         { name: 'Konieczność wyższa (siła wyższa)', pool: 2, used: totForce, rem: 2 - totForce, note: '2 dni w roku kalendarzowym (art. 148¹ KP)' },
@@ -1736,6 +1755,14 @@
         const exOut = minsToTimeStr(applyRoundingMins(963, false)); // 16:03
         hintEl.textContent = `Przykład (krok ${cfg.step}m): 08:01 → ${exIn}, 16:03 → ${exOut}`;
       }
+    }
+
+    function updateVacationQuota(val) {
+      const parsed = parseInt(val, 10) === 21 ? 21 : 26;
+      appState.vacationDaysQuota = parsed;
+      saveStateToLocalStorage();
+      renderAll();
+      showToast(`Ustawiono wymiar urlopu wypoczynkowego: ${parsed} dni`);
     }
 
     function updateRoundingSetting(key, val) {
@@ -2436,9 +2463,9 @@
         : `Art. 130 § 2 KP (w roku ${appState.year} brak świąt przypadających w sobotę)`;
 
       const leaveRows = [
-        ['Urlop wypoczynkowy (łącznie)', 26, totVacAll, 26 - totVacAll, 'Zawiera urlop zwykły oraz na żądanie'],
+        ['Urlop wypoczynkowy (łącznie)', getVacationQuota(), totVacAll, getVacationQuota() - totVacAll, `Zawiera urlop zwykły oraz na żądanie (limit: ${getVacationQuota()} dni)`],
         ['  • w tym: Urlop wypoczynkowy zwykły', '-', totVacReg, '-', 'Zliczany z arkuszy miesięcznych'],
-        ['  • w tym: Urlop na żądanie (max 4 dni)', 4, totVacDemand, 4 - totVacDemand, 'Wchodzi w pulę 26 dni urlopu wypoczynkowego'],
+        ['  • w tym: Urlop na żądanie (max 4 dni)', 4, totVacDemand, 4 - totVacDemand, `Wchodzi w pulę ${getVacationQuota()} dni urlopu wypoczynkowego`],
         ['Dzień wolny za święto w sobotę (art. 130 § 2 KP)', satPool, totSatHolidayOff, satPool - totSatHolidayOff, satNote],
         ['Opieka nad dzieckiem (art. 188 KP)', 2, totCare, 2 - totCare, '2 dni w roku kalendarzowym'],
         ['Konieczność wyższa (siła wyższa)', 2, totForce, 2 - totForce, '2 dni w roku kalendarzowym (art. 148¹ KP)'],
@@ -3147,6 +3174,8 @@
     function toggleMoreModal(show) {
       document.getElementById('moreModal').classList.toggle('hidden', !show);
       if (show) {
+        const quotaSel = document.getElementById('vacationQuotaSelect');
+        if (quotaSel) quotaSel.value = String(getVacationQuota());
         syncRoundingControlsUI();
         document.getElementById('autoSaveToggle').checked = appState.autoSave;
         document.getElementById('newTemplateYearInput').value = appState.year;
@@ -3204,7 +3233,7 @@
     }
 
     // --- APP UPDATE CHECKER (GITHUB PAGES) ---
-    const APP_VERSION = '1.3.0';
+    const APP_VERSION = '1.3.1';
     const REMOTE_APP_URL = 'https://robertskot.github.io/EwidencjaCzasuPracy/index.html';
 
     async function checkForUpdates(manual = false) {
