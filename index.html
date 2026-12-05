@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>EWIDENCJA CZASU PRACY</title>
-  <meta name="app-version" content="1.3.2" />
+  <meta name="app-version" content="1.3.3" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
 
@@ -616,7 +616,7 @@
 
       <div class="pt-1 border-t border-[#EEF2F8] flex items-center justify-between gap-2">
         <div class="text-[11px] text-[#444746]">
-          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.3.2</strong>
+          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.3.3</strong>
         </div>
         <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
           🔄 Sprawdź aktualizacje
@@ -3221,37 +3221,94 @@
     }
 
     // --- APP UPDATE CHECKER (GITHUB PAGES) ---
-    const APP_VERSION = '1.3.2';
+    const APP_VERSION = '1.3.3';
     const REMOTE_APP_URL = 'https://robertskot.github.io/EwidencjaCzasuPracy/index.html';
+
+    function parseVersionParts(verStr) {
+      if (!verStr) return [];
+      return String(verStr).trim().replace(/^v/i, '').split('.').map((p) => {
+        const n = parseInt(p, 10);
+        return isNaN(n) ? 0 : n;
+      });
+    }
+
+    function compareVersions(verA, verB) {
+      const a = parseVersionParts(verA);
+      const b = parseVersionParts(verB);
+      const len = Math.max(a.length, b.length);
+      for (let i = 0; i < len; i++) {
+        const av = a[i] || 0;
+        const bv = b[i] || 0;
+        if (av > bv) return 1;
+        if (av < bv) return -1;
+      }
+      return 0;
+    }
+
+    function extractVersionFromHtml(htmlText) {
+      if (!htmlText) return null;
+      const metaMatch = htmlText.match(/<meta\s+name=["']app-version["']\s+content=["']([^"']+)["']/i);
+      if (metaMatch && metaMatch[1]) return metaMatch[1].trim();
+      const constMatch = htmlText.match(/const\s+APP_VERSION\s*=\s*['"]([^'"]+)['"]/i);
+      if (constMatch && constMatch[1]) return constMatch[1].trim();
+      return null;
+    }
 
     async function checkForUpdates(manual = false) {
       if (manual) showToast('Sprawdzanie aktualizacji...');
+      let swWaitingOrNew = false;
       try {
         if ('serviceWorker' in navigator) {
           const reg = await navigator.serviceWorker.getRegistration();
-          if (reg) await reg.update();
+          if (reg) {
+            await reg.update();
+            if (reg.waiting || reg.installing) {
+              swWaitingOrNew = true;
+            }
+          }
         }
-        const res = await fetch(`${REMOTE_APP_URL}?t=${Date.now()}`, { cache: 'no-store' });
+
+        const baseUrl = REMOTE_APP_URL.split('?')[0];
+        const cacheBuster = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        const res = await fetch(`${baseUrl}?vcheck=${cacheBuster}`, {
+          cache: 'no-store',
+          headers: {
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            'Pragma': 'no-cache'
+          }
+        });
+
         if (!res.ok) {
           if (manual) showToast('Nie udało się połączyć z serwerem aktualizacji');
           return;
         }
-        const remoteHtml = await res.text();
-        const match = remoteHtml.match(/<meta\s+name=["']app-version["']\s+content=["']([^"']+)["']/i);
-        const remoteVer = match ? match[1].trim() : null;
 
-        if (remoteVer && remoteVer !== APP_VERSION) {
+        const remoteHtml = await res.text();
+        const remoteVer = extractVersionFromHtml(remoteHtml);
+        const banner = document.getElementById('updateAvailableBanner');
+
+        if (remoteVer && compareVersions(remoteVer, APP_VERSION) > 0) {
           document.getElementById('remoteVersionLabel').textContent = `v${remoteVer}`;
-          document.getElementById('updateAvailableBanner').classList.remove('hidden');
+          banner.classList.remove('hidden');
           if (manual) {
             toggleMoreModal(false);
             showToast(`Dostępna nowa wersja: v${remoteVer}!`);
           }
-        } else if (manual) {
-          showToast(`Masz najnowszą wersję (v${APP_VERSION})`);
+        } else if (swWaitingOrNew) {
+          document.getElementById('remoteVersionLabel').textContent = 'nowa';
+          banner.classList.remove('hidden');
+          if (manual) {
+            toggleMoreModal(false);
+            showToast('Dostępna nowa wersja w pamięci podręcznej — kliknij Aktualizuj teraz');
+          }
+        } else {
+          banner.classList.add('hidden');
+          if (manual) {
+            showToast(`Masz aktualną wersję (v${APP_VERSION})`);
+          }
         }
       } catch (err) {
-        if (manual) showToast('Brak połączenia z internetem');
+        if (manual) showToast('Brak połączenia z internetem lub błąd sieci');
       }
     }
 
@@ -3264,10 +3321,16 @@
         }
         if ('serviceWorker' in navigator) {
           const regs = await navigator.serviceWorker.getRegistrations();
-          await Promise.all(regs.map((r) => r.update()));
+          for (const reg of regs) {
+            if (reg.waiting) {
+              reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+            }
+            await reg.update();
+          }
         }
       } catch (e) {}
-      window.location.reload(true);
+      const baseUrl = REMOTE_APP_URL.split('?')[0];
+      window.location.replace(`${baseUrl}?reload=${Date.now()}`);
     }
 
     // --- INIT & EVENT DELEGATION ---
