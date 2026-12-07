@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>EWIDENCJA CZASU PRACY</title>
-  <meta name="app-version" content="1.4.0" />
+  <meta name="app-version" content="1.4.1" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
 
@@ -674,7 +674,7 @@
 
       <div class="pt-1 border-t border-[#EEF2F8] flex items-center justify-between gap-2">
         <div class="text-[11px] text-[#444746]">
-          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.4.0</strong>
+          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.4.1</strong>
         </div>
         <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
           🔄 Sprawdź aktualizacje
@@ -2403,7 +2403,7 @@
     function applyAnnualSheetVisualFormatting(ws) {
       if (!ws || !ws['!ref']) return;
       const range = XLSX.utils.decode_range(ws['!ref']);
-      const maxCol = Math.max(range.e.c, 13);
+      const maxCol = Math.max(range.e.c, 14);
       if (!ws['!rows']) ws['!rows'] = [];
 
       mergeAndStyleBanner(ws, 0, maxCol, 1, XL_STYLES.title, 26);
@@ -2512,6 +2512,78 @@
       }
     }
 
+    function buildAnnualSummaryWorksheet(year) {
+      const data = collectAnnualStatsData();
+      const t = data.totals;
+      const sched = getWorkScheduleCfg();
+
+      const aoa = [
+        [`EWIDENCJA CZASU PRACY I URLOPÓW – PODSUMOWANIE ROCZNE (${year})`],
+        [`Start od ${sched.startStr} (chyba że zgłoszono wcześniej) • ${getRoundingShortSummary()} • Norma: ${sched.normStr} (${sched.contractLabel})`],
+        [],
+        ['ZESTAWIENIE MIESIĘCZNE CZASU PRACY I NIEOBECNOŚCI'],
+        [
+          'Miesiąc', 'Dni rob.', 'Nominał [hh:mm]', 'Praca rob. [hh:mm]', 'Weekendy [hh:mm]',
+          'Łącznie [hh:mm]', 'Do odrob. [hh:mm]', 'Bilans [hh:mm]',
+          'Urlop wyp.', 'Na żąd.', 'Opieka', 'Siła wyż.', 'Bezpł.', 'L4', `Po ${sched.endStr} [hh:mm]`
+        ]
+      ];
+
+      data.perMonth.forEach(({ mName, s }) => {
+        aoa.push([
+          mName,
+          s.workDaysCount,
+          minsToHHMM(s.nominalMins),
+          minsToHHMM(s.workedWorkdaysMins),
+          minsToHHMM(s.workedWeekendMins),
+          minsToHHMM(s.totalWorkedMins),
+          minsToHHMM(s.monthToMakeUpMins),
+          minsToHHMM(s.monthBalanceMins, true),
+          s.vacRegular,
+          s.vacOnDemand,
+          s.childCare,
+          s.forceMajeure,
+          s.unpaidLeave,
+          s.sickLeaveL4,
+          minsToHHMM(s.sumAfter16Mins)
+        ]);
+      });
+
+      aoa.push([
+        `RAZEM ROK ${year}`,
+        t.totWorkDays,
+        minsToHHMM(t.totNominal),
+        minsToHHMM(t.totWorkRob),
+        minsToHHMM(t.totWeekend),
+        minsToHHMM(t.totWorked),
+        minsToHHMM(t.totMakeUp),
+        minsToHHMM(t.totBalance, true),
+        t.totVacReg,
+        t.totVacDemand,
+        t.totCare,
+        t.totForce,
+        t.totUnpaid,
+        t.totL4,
+        minsToHHMM(t.totAfter16)
+      ]);
+
+      aoa.push([]);
+      aoa.push(['BILANS URLOPÓW I NIEOBECNOŚCI']);
+      aoa.push(['Rodzaj nieobecności', 'Pula', 'Wykorz.', 'Pozostało', 'Uwagi']);
+      data.leaveRows.forEach((lr) => {
+        aoa.push(lr);
+      });
+
+      const wsSum = XLSX.utils.aoa_to_sheet(aoa);
+      wsSum['!cols'] = [
+        { wch: 36 }, { wch: 10 }, { wch: 16 }, { wch: 17 }, { wch: 17 },
+        { wch: 16 }, { wch: 17 }, { wch: 16 }, { wch: 12 }, { wch: 10 },
+        { wch: 10 }, { wch: 11 }, { wch: 10 }, { wch: 8 }, { wch: 17 }
+      ];
+      applyAnnualSheetVisualFormatting(wsSum);
+      return wsSum;
+    }
+
     function buildUpdatedWorkbookBuffer() {
       const wb = originalWorkbook || createWorkbookFromScratch(appState.year);
       const colLabels = getRoundingColumnLabels();
@@ -2565,8 +2637,9 @@
         applyMonthSheetVisualFormatting(ws, rows, sched);
       });
 
-      if (wb.Sheets['Podsumowanie Roczne']) {
-        applyAnnualSheetVisualFormatting(wb.Sheets['Podsumowanie Roczne']);
+      wb.Sheets['Podsumowanie Roczne'] = buildAnnualSummaryWorksheet(appState.year);
+      if (!wb.SheetNames.includes('Podsumowanie Roczne')) {
+        wb.SheetNames.unshift('Podsumowanie Roczne');
       }
 
       return XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
@@ -2576,10 +2649,7 @@
       const wb = XLSX.utils.book_new();
       const colLabels = getRoundingColumnLabels();
       const sched = getWorkScheduleCfg();
-      const wsSum = XLSX.utils.aoa_to_sheet([
-        [`EWIDENCJA CZASU PRACY I URLOPÓW – PODSUMOWANIE ROCZNE (${year})`],
-        [`Start od ${sched.startStr} (chyba że zgłoszono wcześniej) • ${getRoundingShortSummary()} • Norma: ${sched.normStr} (${sched.contractLabel})`]
-      ]);
+      const wsSum = buildAnnualSummaryWorksheet(year);
       XLSX.utils.book_append_sheet(wb, wsSum, 'Podsumowanie Roczne');
 
       MONTHS_PL.forEach((mName) => {
@@ -2609,7 +2679,6 @@
         applyMonthSheetVisualFormatting(ws, rows, sched);
         XLSX.utils.book_append_sheet(wb, ws, mName);
       });
-      applyAnnualSheetVisualFormatting(wsSum);
       return wb;
     }
 
@@ -3753,7 +3822,7 @@
     }
 
     // --- APP UPDATE CHECKER (GITHUB PAGES) ---
-    const APP_VERSION = '1.4.0';
+    const APP_VERSION = '1.4.1';
     const REMOTE_APP_URL = 'https://robertskot.github.io/EwidencjaCzasuPracy/index.html';
 
     function parseVersionParts(verStr) {
