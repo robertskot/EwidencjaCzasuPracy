@@ -2150,12 +2150,18 @@
 
           const dtObj = new Date(dateStr + 'T00:00:00');
           const dayName = ws[`B${rIdx}`]?.v || DAYS_SHORT[dtObj.getDay()];
-          const dayType = ws[`C${rIdx}`]?.v || (dtObj.getDay() === 0 || dtObj.getDay() === 6 ? 'Weekend' : 'Roboczy');
-          const status = ws[`D${rIdx}`]?.v || (dayType === 'Roboczy' ? 'Praca' : 'Czas wolny od pracy');
+          let dayType = ws[`C${rIdx}`]?.v || (dtObj.getDay() === 0 || dtObj.getDay() === 6 ? 'Weekend' : 'Roboczy');
+          let status = ws[`D${rIdx}`]?.v || (dayType === 'Roboczy' ? 'Praca' : 'Czas wolny od pracy');
           const earlyStart = ws[`E${rIdx}`]?.v === 'Tak' ? 'Tak' : 'Nie';
           const inTime = excelSerialToTimeStr(ws[`F${rIdx}`]?.v);
           const outTime = excelSerialToTimeStr(ws[`G${rIdx}`]?.v);
-          const notes = ws[`N${rIdx}`]?.v != null ? String(ws[`N${rIdx}`].v) : '';
+          let notes = ws[`N${rIdx}`]?.v != null ? String(ws[`N${rIdx}`].v) : '';
+
+          if (dateStr.endsWith('-12-24') && dayType === 'Roboczy' && status === 'Praca' && !inTime && !outTime) {
+            dayType = 'Święto';
+            status = 'Święto / Wolne';
+            if (!notes) notes = 'Wigilia Bożego Narodzenia';
+          }
 
           rows.push({
             dateStr,
@@ -2522,6 +2528,7 @@
         const rows = appState.months[mName] || [];
         rows.forEach((r, idx) => {
           const rIdx = 5 + idx;
+          ws[`C${rIdx}`] = { t: 's', v: r.dayType };
           ws[`D${rIdx}`] = { t: 's', v: r.status };
           ws[`E${rIdx}`] = { t: 's', v: r.earlyStart };
 
@@ -3878,6 +3885,13 @@
       const restored = loadStateFromLocalStorage();
       if (!restored) {
         appState.months = buildEmptyYearData(appState.year);
+      } else if (appState.months && appState.months['Grudzień']) {
+        const dec24 = appState.months['Grudzień'].find((r) => r.dateStr && r.dateStr.endsWith('-12-24'));
+        if (dec24 && dec24.dayType === 'Roboczy' && dec24.status === 'Praca' && !dec24.inTime && !dec24.outTime) {
+          dec24.dayType = 'Święto';
+          dec24.status = 'Święto / Wolne';
+          if (!dec24.notes) dec24.notes = 'Wigilia Bożego Narodzenia';
+        }
       }
 
       const savedHandle = await loadFileHandleFromIDB();
