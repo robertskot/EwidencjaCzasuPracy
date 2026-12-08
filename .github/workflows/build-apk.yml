@@ -59,7 +59,7 @@ jobs:
 
       - name: Synchronizuj Capacitor
         run: npx cap sync android
-        
+
       - name: Buduj APK
         run: |
           cd android
