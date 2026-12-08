@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>EWIDENCJA CZASU PRACY</title>
-  <meta name="app-version" content="1.4.9" />
+  <meta name="app-version" content="1.4.10" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
 
@@ -695,7 +695,7 @@
 
       <div class="pt-1 border-t border-[#EEF2F8] flex items-center justify-between gap-2">
         <div class="text-[11px] text-[#444746]">
-          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.4.9</strong>
+          Wersja aplikacji: <strong id="currentVersionDisplay" class="text-[#1F1F1F]">1.4.10</strong>
         </div>
         <button onclick="checkForUpdates(true)" class="px-3 py-2 rounded-xl bg-[#E8F0FE] text-[#0B57D0] text-xs font-bold active:scale-95 transition">
           🔄 Sprawdź aktualizacje
@@ -2938,40 +2938,49 @@
       if (!JsPdfCtor) return false;
       const sched = getWorkScheduleCfg();
       const doc = new JsPdfCtor({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      const startX = 10;
 
-      // Light header banner with black text
-      doc.setDrawColor(148, 163, 184);
-      doc.setLineWidth(0.25);
-      doc.setFillColor(219, 234, 254);
-      doc.rect(10, 8, 277, 13, 'FD');
+      // Title banner: light blue fill, black text
+      doc.setFont('helvetica', 'bold');
       doc.setFontSize(12);
+      doc.setFillColor(186, 230, 253);
+      doc.setDrawColor(100, 116, 139);
+      doc.setLineWidth(0.3);
+      doc.rect(startX, 8, 277, 13, 'F');
+      doc.rect(startX, 8, 277, 13, 'S');
       doc.setTextColor(0, 0, 0);
-      doc.text(stripPlDiacritics(`WYKAZ DNI Z PRACA PO GODZ. ${sched.endStr} ORAZ ZGLOSZONYM WCZESNIEJSZYM STARTEM`), 13, 15.5);
+      doc.text(stripPlDiacritics(`WYKAZ DNI Z PRACA PO GODZ. ${sched.endStr} ORAZ ZGLOSZONYM WCZESNIEJSZYM STARTEM`), startX + 3, 16);
 
-      doc.setFillColor(248, 250, 252);
-      doc.rect(10, 21.5, 277, 6.5, 'FD');
+      // Subtitle bar: very light slate fill, black text
+      doc.setFont('helvetica', 'normal');
       doc.setFontSize(8.5);
+      doc.setFillColor(248, 250, 252);
+      doc.rect(startX, 21.5, 277, 6.5, 'F');
+      doc.rect(startX, 21.5, 277, 6.5, 'S');
       doc.setTextColor(0, 0, 0);
       doc.text(
         stripPlDiacritics(`${getEmployeeReportLabel() ? getEmployeeReportLabel() + ' | ' : ''}Okres: ${mName} ${appState.year} | Start ${sched.startStr}, Norma ${sched.normStr} | ${getRoundingShortSummary()} | Data: ${new Date().toLocaleDateString('pl-PL')}`),
-        13,
+        startX + 3,
         25.8
       );
 
       const headers = ['Lp.', 'Data', 'Dzien', stripPlDiacritics(colLabels.inLabel), stripPlDiacritics(colLabels.outLabel), `Przed ${sched.startStr}`, `Po ${sched.endStr}`, 'Razem', 'Uwagi'];
       const colWidths = [11, 24, 15, 34, 34, 24, 24, 24, 87];
-      const startX = 10;
       let y = 30;
 
-      doc.setDrawColor(148, 163, 184);
-      doc.setLineWidth(0.2);
-      doc.setFillColor(219, 234, 254);
-      doc.setTextColor(0, 0, 0);
-      doc.setFontSize(8.2);
+      // Table header row: light blue (#BAE6FD), black bold text
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setFillColor(186, 230, 253);
+      doc.setDrawColor(100, 116, 139);
+      doc.setLineWidth(0.3);
       let x = startX;
       headers.forEach((h, i) => {
-        doc.rect(x, y, colWidths[i], 7, 'FD');
-        doc.text(h, x + 1.5, y + 4.7);
+        doc.setFillColor(186, 230, 253);
+        doc.rect(x, y, colWidths[i], 7, 'F');
+        doc.rect(x, y, colWidths[i], 7, 'S');
+        doc.setTextColor(0, 0, 0);
+        doc.text(String(h || ''), x + 1.5, y + 4.6);
         x += colWidths[i];
       });
       y += 7;
@@ -3009,31 +3018,36 @@
         }
         const isTotal = rIdx === dataRows.length - 1;
         const isEmpty = summary.after16Rows.length === 0 && rIdx === 0;
+        doc.setFont('helvetica', isTotal ? 'bold' : 'normal');
+        doc.setFontSize(isTotal ? 8.2 : 8);
         x = startX;
         r.forEach((cell, cIdx) => {
+          let fillRgb = [255, 255, 255];
           if (isTotal) {
-            doc.setFillColor(219, 234, 254);
+            fillRgb = [219, 234, 254];
           } else if (isEmpty) {
-            doc.setFillColor(248, 250, 252);
+            fillRgb = [248, 250, 252];
           } else {
             const zebra = rIdx % 2 === 1;
             if (cIdx === 7) {
-              doc.setFillColor(236, 253, 245);
+              fillRgb = [236, 253, 245];
             } else if (cIdx === 5 || cIdx === 6) {
-              doc.setFillColor(zebra ? 239 : 248, zebra ? 246 : 250, zebra ? 255 : 252);
+              fillRgb = zebra ? [239, 246, 255] : [248, 250, 252];
             } else {
-              doc.setFillColor(zebra ? 248 : 255, zebra ? 250 : 255, zebra ? 252 : 255);
+              fillRgb = zebra ? [248, 250, 252] : [255, 255, 255];
             }
           }
+          doc.setFillColor(fillRgb[0], fillRgb[1], fillRgb[2]);
+          doc.rect(x, y, colWidths[cIdx], 6.5, 'F');
+          doc.rect(x, y, colWidths[cIdx], 6.5, 'S');
           doc.setTextColor(0, 0, 0);
-          doc.rect(x, y, colWidths[cIdx], 6.5, 'FD');
-          doc.setFontSize(isTotal ? 8.2 : 8);
           doc.text(String(cell || '').slice(0, 46), x + 1.5, y + 4.4);
           x += colWidths[cIdx];
         });
         y += 6.5;
       });
 
+      doc.setFont('helvetica', 'normal');
       const saved = await saveJsPdfDoc(doc, fileName);
       showToast(saved ? `Zapisano PDF: ${fileName}` : 'Anulowano zapis PDF');
       return true;
@@ -3345,44 +3359,52 @@
       if (!JsPdfCtor) return false;
       const sched = getWorkScheduleCfg();
       const doc = new JsPdfCtor({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      const startX = 10;
 
-      // Light header block with black text
-      doc.setDrawColor(148, 163, 184);
-      doc.setLineWidth(0.25);
-      doc.setFillColor(219, 234, 254);
-      doc.rect(10, 8, 277, 11.5, 'FD');
+      // Header block: light blue banner + light slate info bar, black text
+      doc.setFont('helvetica', 'bold');
       doc.setFontSize(11.5);
+      doc.setFillColor(186, 230, 253);
+      doc.setDrawColor(100, 116, 139);
+      doc.setLineWidth(0.3);
+      doc.rect(startX, 8, 277, 11.5, 'F');
+      doc.rect(startX, 8, 277, 11.5, 'S');
       doc.setTextColor(0, 0, 0);
-      doc.text(stripPlDiacritics(`RAPORT MIESIECZNY - ${mName.toUpperCase()} ${appState.year}`), 12.5, 15);
+      doc.text(stripPlDiacritics(`RAPORT MIESIECZNY - ${mName.toUpperCase()} ${appState.year}`), startX + 2.5, 15);
 
-      doc.setFillColor(248, 250, 252);
-      doc.rect(10, 20, 277, 5.8, 'FD');
+      doc.setFont('helvetica', 'normal');
       doc.setFontSize(8);
+      doc.setFillColor(248, 250, 252);
+      doc.rect(startX, 20, 277, 5.8, 'F');
+      doc.rect(startX, 20, 277, 5.8, 'S');
       doc.setTextColor(0, 0, 0);
       doc.text(
         stripPlDiacritics(`${getEmployeeReportLabel() ? getEmployeeReportLabel() + ' | ' : ''}Start ${sched.startStr}, Norma ${sched.normStr} | ${getRoundingShortSummary()} | Praca: ${minsToHHMM(summary.totalWorkedMins)}/${minsToHHMM(summary.nominalMins)} | Do odrob.: ${minsToHHMM(summary.monthToMakeUpMins)} | Bilans: ${minsToHHMM(summary.monthBalanceMins, true)}`),
-        12.5,
+        startX + 2.5,
         23.8
       );
 
       const headers = ['Data', 'Dzien', 'Typ', 'Status', 'Wcz.', 'Wej.', 'Wyj.', 'Ef.Wej.', 'Ef.Wyj.', 'Czas', 'Do odr.', 'Week/Nadg', `Po ${sched.endHour}`, 'Uwagi'];
       const colW = [22, 11, 16, 34, 10, 13, 13, 14, 14, 15, 15, 18, 14, 68];
-      const startX = 10;
       let y = 27;
 
-      doc.setDrawColor(148, 163, 184);
-      doc.setLineWidth(0.18);
-      doc.setFillColor(219, 234, 254);
-      doc.setTextColor(0, 0, 0);
+      // Table header row: light blue (#BAE6FD), black bold text
+      doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.4);
+      doc.setDrawColor(100, 116, 139);
+      doc.setLineWidth(0.25);
       let x = startX;
       headers.forEach((h, i) => {
-        doc.rect(x, y, colW[i], 6, 'FD');
-        doc.text(h, x + 1, y + 4);
+        doc.setFillColor(186, 230, 253);
+        doc.rect(x, y, colW[i], 6, 'F');
+        doc.rect(x, y, colW[i], 6, 'S');
+        doc.setTextColor(0, 0, 0);
+        doc.text(String(h || ''), x + 1, y + 4);
         x += colW[i];
       });
       y += 6;
 
+      doc.setFont('helvetica', 'normal');
       rows.forEach((r, idx) => {
         if (y > 194) {
           doc.addPage();
@@ -3418,7 +3440,6 @@
         doc.setFontSize(7.2);
         vals.forEach((v, cIdx) => {
           let cellRgb = baseRgb;
-
           if (cIdx === 9 && m.workMins > 0 && !isHoliday && !isWeekend) {
             cellRgb = [236, 253, 245];
           } else if (cIdx === 10 && hasMakeUp) {
@@ -3428,9 +3449,10 @@
           }
 
           doc.setFillColor(cellRgb[0], cellRgb[1], cellRgb[2]);
+          doc.rect(x, y, colW[cIdx], 5.3, 'F');
+          doc.rect(x, y, colW[cIdx], 5.3, 'S');
           doc.setTextColor(0, 0, 0);
-          doc.rect(x, y, colW[cIdx], 5.3, 'FD');
-          doc.text(String(v).slice(0, cIdx === 13 ? 44 : 18), x + 1, y + 3.7);
+          doc.text(String(v || '').slice(0, cIdx === 13 ? 44 : 18), x + 1, y + 3.7);
           x += colW[cIdx];
         });
         y += 5.3;
@@ -3449,6 +3471,7 @@
         ''
       ];
       x = startX;
+      doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.5);
       sumVals.forEach((v, cIdx) => {
         if (cIdx === 9) {
@@ -3460,12 +3483,14 @@
         } else {
           doc.setFillColor(219, 234, 254);
         }
+        doc.rect(x, y, colW[cIdx], 6, 'F');
+        doc.rect(x, y, colW[cIdx], 6, 'S');
         doc.setTextColor(0, 0, 0);
-        doc.rect(x, y, colW[cIdx], 6, 'FD');
-        doc.text(String(v), x + 1, y + 4);
+        doc.text(String(v || ''), x + 1, y + 4);
         x += colW[cIdx];
       });
 
+      doc.setFont('helvetica', 'normal');
       const saved = await saveJsPdfDoc(doc, fileName);
       showToast(saved ? `Zapisano raport PDF: ${fileName}` : 'Anulowano zapis PDF');
       return true;
@@ -3696,17 +3721,21 @@
       const t = data.totals;
       const startX = 10;
 
-      doc.setDrawColor(148, 163, 184);
-      doc.setLineWidth(0.25);
-      doc.setFillColor(219, 234, 254);
-      doc.rect(startX, 8, 277, 11.5, 'FD');
+      doc.setFont('helvetica', 'bold');
       doc.setFontSize(12);
+      doc.setFillColor(186, 230, 253);
+      doc.setDrawColor(100, 116, 139);
+      doc.setLineWidth(0.3);
+      doc.rect(startX, 8, 277, 11.5, 'F');
+      doc.rect(startX, 8, 277, 11.5, 'S');
       doc.setTextColor(0, 0, 0);
       doc.text(stripPlDiacritics(`RAPORT CALOROCZNY - ROK ${appState.year}`), startX + 2.5, 15);
 
-      doc.setFillColor(248, 250, 252);
-      doc.rect(startX, 20, 277, 6, 'FD');
+      doc.setFont('helvetica', 'normal');
       doc.setFontSize(8.2);
+      doc.setFillColor(248, 250, 252);
+      doc.rect(startX, 20, 277, 6, 'F');
+      doc.rect(startX, 20, 277, 6, 'S');
       doc.setTextColor(0, 0, 0);
       doc.text(
         stripPlDiacritics(`${getEmployeeReportLabel() ? getEmployeeReportLabel() + ' | ' : ''}Nominal: ${minsToHHMM(t.totNominal)} | Praca: ${minsToHHMM(t.totWorked)} | Do odrob.: ${minsToHHMM(t.totMakeUp)} | Bilans: ${minsToHHMM(t.totBalance, true)}`),
@@ -3718,19 +3747,22 @@
       const colW = [27, 11, 21, 23, 21, 22, 21, 22, 13, 12, 15, 12, 14, 10];
       let y = 27.5;
 
-      doc.setDrawColor(148, 163, 184);
-      doc.setLineWidth(0.18);
-      doc.setFillColor(219, 234, 254);
-      doc.setTextColor(0, 0, 0);
+      doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.6);
+      doc.setDrawColor(100, 116, 139);
+      doc.setLineWidth(0.25);
       let x = startX;
       headers.forEach((h, i) => {
-        doc.rect(x, y, colW[i], 6.5, 'FD');
-        doc.text(h, x + 1.2, y + 4.3);
+        doc.setFillColor(186, 230, 253);
+        doc.rect(x, y, colW[i], 6.5, 'F');
+        doc.rect(x, y, colW[i], 6.5, 'S');
+        doc.setTextColor(0, 0, 0);
+        doc.text(String(h || ''), x + 1.2, y + 4.3);
         x += colW[i];
       });
       y += 6.5;
 
+      doc.setFont('helvetica', 'normal');
       data.perMonth.forEach(({ mName, s }, idx) => {
         const vals = [
           stripPlDiacritics(mName), String(s.workDaysCount), minsToHHMM(s.nominalMins),
@@ -3756,9 +3788,10 @@
             }
           }
           doc.setFillColor(fillRgb[0], fillRgb[1], fillRgb[2]);
+          doc.rect(x, y, colW[cIdx], 6, 'F');
+          doc.rect(x, y, colW[cIdx], 6, 'S');
           doc.setTextColor(0, 0, 0);
-          doc.rect(x, y, colW[cIdx], 6, 'FD');
-          doc.text(v, x + 1.2, y + 4.1);
+          doc.text(String(v || ''), x + 1.2, y + 4.1);
           x += colW[cIdx];
         });
         y += 6;
@@ -3772,6 +3805,7 @@
         String(t.totForce), String(t.totUnpaid), String(t.totL4)
       ];
       x = startX;
+      doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.7);
       totVals.forEach((v, cIdx) => {
         if (cIdx === 5) {
@@ -3781,16 +3815,19 @@
         } else {
           doc.setFillColor(219, 234, 254);
         }
+        doc.rect(x, y, colW[cIdx], 6.5, 'F');
+        doc.rect(x, y, colW[cIdx], 6.5, 'S');
         doc.setTextColor(0, 0, 0);
-        doc.rect(x, y, colW[cIdx], 6.5, 'FD');
-        doc.text(v, x + 1.2, y + 4.3);
+        doc.text(String(v || ''), x + 1.2, y + 4.3);
         x += colW[cIdx];
       });
       y += 10.5;
 
-      doc.setFillColor(219, 234, 254);
-      doc.rect(startX, y - 4, 277, 6.5, 'FD');
+      doc.setFont('helvetica', 'bold');
       doc.setFontSize(8.5);
+      doc.setFillColor(186, 230, 253);
+      doc.rect(startX, y - 4, 277, 6.5, 'F');
+      doc.rect(startX, y - 4, 277, 6.5, 'S');
       doc.setTextColor(0, 0, 0);
       doc.text(stripPlDiacritics(`BILANS URLOPOW I NIEOBECNOSCI - ROK ${appState.year}`), startX + 2, y + 0.3);
       y += 2.5;
@@ -3798,16 +3835,19 @@
       const lHeaders = ['Rodzaj nieobecnosci', 'Pula', 'Wykorz.', 'Pozostalo', 'Uwagi'];
       const lWidths = [90, 17, 19, 21, 130];
       x = startX;
-      doc.setFillColor(241, 245, 249);
-      doc.setTextColor(0, 0, 0);
+      doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.8);
       lHeaders.forEach((h, i) => {
-        doc.rect(x, y, lWidths[i], 6, 'FD');
-        doc.text(h, x + 1.5, y + 4);
+        doc.setFillColor(219, 234, 254);
+        doc.rect(x, y, lWidths[i], 6, 'F');
+        doc.rect(x, y, lWidths[i], 6, 'S');
+        doc.setTextColor(0, 0, 0);
+        doc.text(String(h || ''), x + 1.5, y + 4);
         x += lWidths[i];
       });
       y += 6;
 
+      doc.setFont('helvetica', 'normal');
       data.leaveRows.forEach((lr, lIdx) => {
         if (y > 194) { doc.addPage(); y = 12; }
         const zebra = lIdx % 2 === 1;
@@ -3821,14 +3861,16 @@
             fillRgb = [236, 253, 245];
           }
           doc.setFillColor(fillRgb[0], fillRgb[1], fillRgb[2]);
+          doc.rect(x, y, lWidths[cIdx], 5.8, 'F');
+          doc.rect(x, y, lWidths[cIdx], 5.8, 'S');
           doc.setTextColor(0, 0, 0);
-          doc.rect(x, y, lWidths[cIdx], 5.8, 'FD');
-          doc.text(stripPlDiacritics(String(cell)), x + 1.5, y + 4);
+          doc.text(stripPlDiacritics(String(cell || '')), x + 1.5, y + 4);
           x += lWidths[cIdx];
         });
         y += 5.8;
       });
 
+      doc.setFont('helvetica', 'normal');
       const saved = await saveJsPdfDoc(doc, fileName);
       showToast(saved ? `Zapisano raport roczny PDF: ${fileName}` : 'Anulowano zapis PDF');
       return true;
@@ -4153,7 +4195,7 @@
     }
 
     // --- APP UPDATE CHECKER (GITHUB PAGES) ---
-    const APP_VERSION = '1.4.9';
+    const APP_VERSION = '1.4.10';
     const REMOTE_APP_URL = 'https://robertskot.github.io/EwidencjaCzasuPracy/index.html';
 
     function parseVersionParts(verStr) {
