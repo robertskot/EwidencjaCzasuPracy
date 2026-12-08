@@ -44,7 +44,10 @@ jobs:
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           if ! grep -q "READ_EXTERNAL_STORAGE" "$MANIFEST"; then
-            sed -i 's|<application|<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />\n\n    <application|' "$MANIFEST"
+            sed -i 's|<application|<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n\n    <application|' "$MANIFEST"
+          fi
+          if ! grep -q "requestLegacyExternalStorage" "$MANIFEST"; then
+            sed -i 's|<application|<application android:requestLegacyExternalStorage="true"|' "$MANIFEST"
           fi
 
       - name: Synchronizuj Capacitor
