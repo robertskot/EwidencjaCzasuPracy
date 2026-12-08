@@ -29,12 +29,7 @@ jobs:
           java-version: 21
 
       - name: Instaluj zaleznosci
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install
-          fi
+        run: npm install
 
       - name: Przygotuj pliki aplikacji
         run: npm run build
@@ -43,6 +38,13 @@ jobs:
         run: |
           if [ ! -d "android" ]; then
             npx cap add android
+          fi
+
+      - name: Konfiguruj uprawnienia plikow w AndroidManifest.xml
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q "READ_EXTERNAL_STORAGE" "$MANIFEST"; then
+            sed -i 's|<application|<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />\n\n    <application|' "$MANIFEST"
           fi
 
       - name: Synchronizuj Capacitor
