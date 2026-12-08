@@ -178,5 +178,23 @@ window.AndroidFileHelper = {
       document.body.appendChild(input);
       input.click();
     });
+  },
+
+  /**
+   * Natywnie zamyka aktywnosc aplikacji Android (finishAffinity).
+   */
+  async exitApp() {
+    if (!this.isNative()) return false;
+    const saf = this.getSafPlugin();
+    if (saf && typeof saf.exitApp === 'function') {
+      await saf.exitApp();
+      return true;
+    }
+    const appPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+    if (appPlugin && typeof appPlugin.exitApp === 'function') {
+      await appPlugin.exitApp();
+      return true;
+    }
+    return false;
   }
 };
