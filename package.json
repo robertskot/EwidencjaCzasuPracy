@@ -3,11 +3,13 @@
   "version": "1.4.3",
   "private": true,
   "scripts": {
-    "build": "rm -rf www && mkdir -p www && cp -f index.html manifest.json icon-192.png icon-512.png app.js style.css sw.js www/ 2>/dev/null || true && test -f www/index.html"
+    "build": "rm -rf www && mkdir -p www && cp -f index.html manifest.json icon-192.png icon-512.png app.js style.css sw.js android-file-helper.js www/ 2>/dev/null || true && test -f www/index.html"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",
-    "@capacitor/core": "^8.0.0"
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/filesystem": "^8.0.0",
+    "@capacitor/share": "^8.0.0"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.0.0"

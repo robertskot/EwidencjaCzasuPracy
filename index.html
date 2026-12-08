@@ -726,6 +726,7 @@
   <!-- TOAST BANNER -->
   <div id="toastBanner" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-[#1F1F1F] text-white text-xs font-semibold shadow-lg animate-toast whitespace-nowrap"></div>
 
+  <script src="./android-file-helper.js"></script>
   <script>
     const MONTHS_PL = [
       'Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec',
@@ -1997,6 +1998,15 @@
 
     // --- EXCEL IMPORT & DIRECT OVERWRITE EXPORT ---
     async function openExcelFile() {
+      if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
+        const picked = await window.AndroidFileHelper.pickExcelFile();
+        if (picked) {
+          activeFileHandle = null;
+          parseExcelArrayBuffer(picked.buffer, picked.name);
+          showToast(`Wczytano: ${picked.name}`);
+        }
+        return;
+      }
       if (window.showOpenFilePicker) {
         try {
           const [handle] = await window.showOpenFilePicker({
@@ -2730,13 +2740,29 @@
       saveAsCopyExcel(outBuf);
     }
 
-    function saveAsCopyExcel(existingBuf = null) {
+    async function saveAsCopyExcel(existingBuf = null) {
       const outBuf = existingBuf || buildUpdatedWorkbookBuffer();
-      const blob = new Blob([outBuf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const fileName = appendEmployeeToFileName(appState.fileName || `EwidencjaCzasuPracy_${appState.year}.xlsx`);
+      const mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+      if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
+        try {
+          await window.AndroidFileHelper.saveFile(fileName, outBuf, mimeType);
+          appState.dirty = false;
+          saveStateToLocalStorage();
+          document.getElementById('unsavedDot').classList.add('hidden');
+          showToast(`Zapisano plik: ${fileName}`);
+        } catch (err) {
+          showToast('Błąd zapisu pliku Excel na urządzeniu');
+        }
+        return;
+      }
+
+      const blob = new Blob([outBuf], { type: mimeType });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = appendEmployeeToFileName(appState.fileName || `EwidencjaCzasuPracy_${appState.year}.xlsx`);
+      a.download = fileName;
       a.click();
       URL.revokeObjectURL(url);
       appState.dirty = false;
@@ -2745,8 +2771,39 @@
       showToast(`Pobrano: ${a.download}`);
     }
 
+    async function saveXlsxWorkbookFile(wb, fileName) {
+      if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
+        const wbBase64 = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
+        await window.AndroidFileHelper.saveFile(
+          fileName,
+          wbBase64,
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        );
+        return;
+      }
+      await saveXlsxWorkbookFile(wb, fileName);
+    }
+
+    async function saveHtml2PdfOrBlob(worker, fileName) {
+      if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
+        const pdfDataUri = await worker.outputPdf('datauristring');
+        await window.AndroidFileHelper.saveFile(fileName, pdfDataUri, 'application/pdf');
+        return;
+      }
+      await worker.save();
+    }
+
+    async function saveJsPdfDoc(doc, fileName) {
+      if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
+        const pdfDataUri = doc.output('datauristring');
+        await window.AndroidFileHelper.saveFile(fileName, pdfDataUri, 'application/pdf');
+        return;
+      }
+      await saveJsPdfDoc(doc, fileName);
+    }
+
     // --- DEDICATED EXPORT: AFTER 16:00 & EARLY START REPORT (XLSX + PDF) ---
-    function exportAfter16Excel() {
+    async function exportAfter16Excel() {
       const mName = appState.activeTab === 'Podsumowanie Roczne' ? MONTHS_PL[new Date().getMonth()] : appState.activeTab;
       const summary = calcMonthSummary(mName);
       const colLabels = getRoundingColumnLabels();
@@ -2799,7 +2856,7 @@
 
       const safeMonth = mName.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'L');
       const fileName = appendEmployeeToFileName(`Wykaz_po16_${safeMonth}_${appState.year}.xlsx`);
-      XLSX.writeFile(wb, fileName);
+      await saveXlsxWorkbookFile(wb, fileName);
       showToast(`Zapisano wykaz Excel: ${fileName}`);
     }
 
@@ -2811,7 +2868,7 @@
         .replace(/Ł/g, 'L');
     }
 
-    function buildJsPdfFallback(mName, summary, colLabels, fileName) {
+    async function buildJsPdfFallback(mName, summary, colLabels, fileName) {
       const JsPdfCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
       if (!JsPdfCtor) return false;
       const sched = getWorkScheduleCfg();
@@ -2889,7 +2946,7 @@
         y += 6.5;
       });
 
-      doc.save(fileName);
+      await saveJsPdfDoc(doc, fileName);
       return true;
     }
 
@@ -2973,7 +3030,7 @@
       try {
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         if (typeof html2pdf === 'function') {
-          await html2pdf().set({
+          await saveHtml2PdfOrBlob(html2pdf().set({
             margin: 10,
             filename: fileName,
             image: { type: 'jpeg', quality: 0.98 },
@@ -2986,13 +3043,13 @@
               windowWidth: 1050
             },
             jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
-          }).from(wrapper).save();
+          }).from(wrapper), fileName);
           showToast(`Zapisano PDF: ${fileName}`);
-        } else if (buildJsPdfFallback(mName, summary, colLabels, fileName)) {
+        } else if (await buildJsPdfFallback(mName, summary, colLabels, fileName)) {
           showToast(`Zapisano PDF: ${fileName}`);
         }
       } catch (err) {
-        if (buildJsPdfFallback(mName, summary, colLabels, fileName)) {
+        if (await buildJsPdfFallback(mName, summary, colLabels, fileName)) {
           showToast(`Zapisano PDF: ${fileName}`);
         } else {
           showToast('Błąd podczas generowania PDF');
@@ -3061,7 +3118,7 @@
       };
     }
 
-    function exportMonthReportExcel() {
+    async function exportMonthReportExcel() {
       const mName = appState.activeTab === 'Podsumowanie Roczne' ? MONTHS_PL[new Date().getMonth()] : appState.activeTab;
       const rows = appState.months[mName] || [];
       const summary = calcMonthSummary(mName);
@@ -3180,11 +3237,11 @@
 
       const safeMonth = stripPlDiacritics(mName);
       const fileName = appendEmployeeToFileName(`Raport_miesieczny_${safeMonth}_${appState.year}.xlsx`);
-      XLSX.writeFile(wb, fileName);
+      await saveXlsxWorkbookFile(wb, fileName);
       showToast(`Zapisano raport Excel: ${fileName}`);
     }
 
-    function buildMonthReportJsPdf(mName, rows, summary, colLabels, fileName) {
+    async function buildMonthReportJsPdf(mName, rows, summary, colLabels, fileName) {
       const JsPdfCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
       if (!JsPdfCtor) return false;
       const sched = getWorkScheduleCfg();
@@ -3269,7 +3326,7 @@
         x += colW[cIdx];
       });
 
-      doc.save(fileName);
+      await saveJsPdfDoc(doc, fileName);
       return true;
     }
 
@@ -3364,7 +3421,7 @@
       try {
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         if (typeof html2pdf === 'function') {
-          await html2pdf().set({
+          await saveHtml2PdfOrBlob(html2pdf().set({
             margin: 8,
             filename: fileName,
             image: { type: 'jpeg', quality: 0.98 },
@@ -3377,13 +3434,13 @@
               windowWidth: 1120
             },
             jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
-          }).from(wrapper).save();
+          }).from(wrapper), fileName);
           showToast(`Zapisano raport PDF: ${fileName}`);
-        } else if (buildMonthReportJsPdf(mName, rows, summary, colLabels, fileName)) {
+        } else if (await buildMonthReportJsPdf(mName, rows, summary, colLabels, fileName)) {
           showToast(`Zapisano raport PDF: ${fileName}`);
         }
       } catch (err) {
-        if (buildMonthReportJsPdf(mName, rows, summary, colLabels, fileName)) {
+        if (await buildMonthReportJsPdf(mName, rows, summary, colLabels, fileName)) {
           showToast(`Zapisano raport PDF: ${fileName}`);
         } else {
           showToast('Błąd podczas generowania raportu PDF');
@@ -3393,7 +3450,7 @@
       }
     }
 
-    function exportAnnualReportExcel() {
+    async function exportAnnualReportExcel() {
       const data = collectAnnualStatsData();
       const t = data.totals;
       const sched = getWorkScheduleCfg();
@@ -3477,11 +3534,11 @@
       XLSX.utils.book_append_sheet(wb, wsLeave, 'Bilans_urlopow');
 
       const fileName = appendEmployeeToFileName(`Raport_caloroczny_${appState.year}.xlsx`);
-      XLSX.writeFile(wb, fileName);
+      await saveXlsxWorkbookFile(wb, fileName);
       showToast(`Zapisano raport roczny Excel: ${fileName}`);
     }
 
-    function buildAnnualReportJsPdf(data, fileName) {
+    async function buildAnnualReportJsPdf(data, fileName) {
       const JsPdfCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
       if (!JsPdfCtor) return false;
       const doc = new JsPdfCtor({ orientation: 'landscape', unit: 'mm', format: 'a4' });
@@ -3577,7 +3634,7 @@
         y += 5.8;
       });
 
-      doc.save(fileName);
+      await saveJsPdfDoc(doc, fileName);
       return true;
     }
 
@@ -3697,7 +3754,7 @@
       try {
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         if (typeof html2pdf === 'function') {
-          await html2pdf().set({
+          await saveHtml2PdfOrBlob(html2pdf().set({
             margin: 8,
             filename: fileName,
             image: { type: 'jpeg', quality: 0.98 },
@@ -3710,13 +3767,13 @@
               windowWidth: 1120
             },
             jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
-          }).from(wrapper).save();
+          }).from(wrapper), fileName);
           showToast(`Zapisano raport roczny PDF: ${fileName}`);
-        } else if (buildAnnualReportJsPdf(data, fileName)) {
+        } else if (await buildAnnualReportJsPdf(data, fileName)) {
           showToast(`Zapisano raport roczny PDF: ${fileName}`);
         }
       } catch (err) {
-        if (buildAnnualReportJsPdf(data, fileName)) {
+        if (await buildAnnualReportJsPdf(data, fileName)) {
           showToast(`Zapisano raport roczny PDF: ${fileName}`);
         } else {
           showToast('Błąd podczas generowania raportu rocznego PDF');

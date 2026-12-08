@@ -2,6 +2,7 @@ const CACHE_NAME = 'ewidencja-czasu-pracy-v1-4-3';
 const ASSETS = [
   './',
   './index.html',
+  './android-file-helper.js',
   './manifest.json',
   './icon-192.png',
   './icon-512.png'
