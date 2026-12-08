@@ -2835,8 +2835,18 @@
 
     async function saveHtml2PdfOrBlob(worker, fileName) {
       if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
-        const pdfDataUri = await worker.outputPdf('datauristring');
-        const res = await window.AndroidFileHelper.saveFile(fileName, pdfDataUri, 'application/pdf');
+        let pdfPayload = null;
+        if (typeof worker.outputPdf === 'function') {
+          try {
+            pdfPayload = await worker.outputPdf('arraybuffer');
+          } catch (e1) {
+            pdfPayload = await worker.outputPdf('datauristring');
+          }
+        }
+        if (!pdfPayload) {
+          throw new Error('Nie udalo sie wygenerowac strumienia PDF');
+        }
+        const res = await window.AndroidFileHelper.saveFile(fileName, pdfPayload, 'application/pdf');
         return !(res && res.cancelled);
       }
       await worker.save();
@@ -2845,8 +2855,16 @@
 
     async function saveJsPdfDoc(doc, fileName) {
       if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
-        const pdfDataUri = doc.output('datauristring');
-        const res = await window.AndroidFileHelper.saveFile(fileName, pdfDataUri, 'application/pdf');
+        let pdfPayload = null;
+        try {
+          pdfPayload = doc.output('arraybuffer');
+        } catch (e1) {
+          pdfPayload = doc.output('datauristring');
+        }
+        if (!pdfPayload) {
+          throw new Error('Nie udalo sie wygenerowac dokumentu jsPDF');
+        }
+        const res = await window.AndroidFileHelper.saveFile(fileName, pdfPayload, 'application/pdf');
         return !(res && res.cancelled);
       }
       doc.save(fileName);
@@ -3081,7 +3099,7 @@
       try {
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         if (typeof html2pdf === 'function') {
-          await saveHtml2PdfOrBlob(html2pdf().set({
+          const savedOk = const savedOk = await saveHtml2PdfOrBlob(html2pdf().set({
             margin: 10,
             filename: fileName,
             image: { type: 'jpeg', quality: 0.98 },
@@ -3095,13 +3113,13 @@
             },
             jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
           }).from(wrapper), fileName);
-          showToast(`Zapisano PDF: ${fileName}`);
+          if (savedOk !== false) showToast(`Zapisano PDF: ${fileName}`); else showToast('Anulowano zapis PDF');
         } else if (await buildJsPdfFallback(mName, summary, colLabels, fileName)) {
-          showToast(`Zapisano PDF: ${fileName}`);
+          if (savedOk !== false) showToast(`Zapisano PDF: ${fileName}`); else showToast('Anulowano zapis PDF');
         }
       } catch (err) {
         if (await buildJsPdfFallback(mName, summary, colLabels, fileName)) {
-          showToast(`Zapisano PDF: ${fileName}`);
+          if (savedOk !== false) showToast(`Zapisano PDF: ${fileName}`); else showToast('Anulowano zapis PDF');
         } else {
           showToast('Błąd podczas generowania PDF');
         }
@@ -3472,7 +3490,7 @@
       try {
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         if (typeof html2pdf === 'function') {
-          await saveHtml2PdfOrBlob(html2pdf().set({
+          const savedOk = const savedOk = await saveHtml2PdfOrBlob(html2pdf().set({
             margin: 8,
             filename: fileName,
             image: { type: 'jpeg', quality: 0.98 },
@@ -3486,13 +3504,13 @@
             },
             jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
           }).from(wrapper), fileName);
-          showToast(`Zapisano raport PDF: ${fileName}`);
+          if (savedOk !== false) showToast(`Zapisano raport PDF: ${fileName}`); else showToast('Anulowano zapis raportu PDF');
         } else if (await buildMonthReportJsPdf(mName, rows, summary, colLabels, fileName)) {
-          showToast(`Zapisano raport PDF: ${fileName}`);
+          if (savedOk !== false) showToast(`Zapisano raport PDF: ${fileName}`); else showToast('Anulowano zapis raportu PDF');
         }
       } catch (err) {
         if (await buildMonthReportJsPdf(mName, rows, summary, colLabels, fileName)) {
-          showToast(`Zapisano raport PDF: ${fileName}`);
+          if (savedOk !== false) showToast(`Zapisano raport PDF: ${fileName}`); else showToast('Anulowano zapis raportu PDF');
         } else {
           showToast('Błąd podczas generowania raportu PDF');
         }
@@ -3805,7 +3823,7 @@
       try {
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         if (typeof html2pdf === 'function') {
-          await saveHtml2PdfOrBlob(html2pdf().set({
+          const savedOk = const savedOk = await saveHtml2PdfOrBlob(html2pdf().set({
             margin: 8,
             filename: fileName,
             image: { type: 'jpeg', quality: 0.98 },
@@ -3819,13 +3837,13 @@
             },
             jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
           }).from(wrapper), fileName);
-          showToast(`Zapisano raport roczny PDF: ${fileName}`);
+          if (savedOk !== false) showToast(`Zapisano raport roczny PDF: ${fileName}`); else showToast('Anulowano zapis raportu rocznego PDF');
         } else if (await buildAnnualReportJsPdf(data, fileName)) {
-          showToast(`Zapisano raport roczny PDF: ${fileName}`);
+          if (savedOk !== false) showToast(`Zapisano raport roczny PDF: ${fileName}`); else showToast('Anulowano zapis raportu rocznego PDF');
         }
       } catch (err) {
         if (await buildAnnualReportJsPdf(data, fileName)) {
-          showToast(`Zapisano raport roczny PDF: ${fileName}`);
+          if (savedOk !== false) showToast(`Zapisano raport roczny PDF: ${fileName}`); else showToast('Anulowano zapis raportu rocznego PDF');
         } else {
           showToast('Błąd podczas generowania raportu rocznego PDF');
         }
