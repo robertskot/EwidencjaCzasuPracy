@@ -267,6 +267,27 @@ public class NativeFileSAFPlugin extends Plugin {
         }
     }
 
+    @PluginMethod
+    public void exitApp(PluginCall call) {
+        try {
+            Activity activity = getActivity();
+            JSObject ret = new JSObject();
+            ret.put("closing", true);
+            call.resolve(ret);
+            if (activity != null) {
+                activity.runOnUiThread(() -> {
+                    try {
+                        activity.finishAffinity();
+                    } catch (Exception ignored) {
+                        activity.finish();
+                    }
+                });
+            }
+        } catch (Throwable e) {
+            call.reject("Blad zamykania aplikacji: " + e.getMessage());
+        }
+    }
+
     private String queryDisplayName(Uri uri) {
         String result = "EwidencjaCzasuPracy.xlsx";
         try (Cursor cursor = getContext().getContentResolver().query(uri, null, null, null, null)) {
