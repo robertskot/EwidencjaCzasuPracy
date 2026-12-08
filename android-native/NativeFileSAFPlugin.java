@@ -172,11 +172,7 @@ public class NativeFileSAFPlugin extends Plugin {
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType(mimeType);
         intent.putExtra(Intent.EXTRA_TITLE, fileName);
-        intent.addFlags(
-            Intent.FLAG_GRANT_READ_URI_PERMISSION |
-            Intent.FLAG_GRANT_WRITE_URI_PERMISSION |
-            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
-        );
+        intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
 
         startActivityForResult(call, intent, "handleCreateResult");
     }
@@ -203,13 +199,6 @@ public class NativeFileSAFPlugin extends Plugin {
         }
 
         try {
-            getContext().getContentResolver().takePersistableUriPermission(
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            );
-        } catch (Exception ignored) {}
-
-        try {
             byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
             try (OutputStream os = getContext().getContentResolver().openOutputStream(uri, "wt")) {
                 if (os == null) {
@@ -220,10 +209,15 @@ public class NativeFileSAFPlugin extends Plugin {
                 os.flush();
             }
 
+            String name = queryDisplayName(uri);
+            if (name == null || name.isEmpty()) {
+                name = call.getString("fileName", "dokument.pdf");
+            }
+
             JSObject ret = new JSObject();
             ret.put("cancelled", false);
             ret.put("uri", uri.toString());
-            ret.put("name", queryDisplayName(uri));
+            ret.put("name", name);
             call.resolve(ret);
         } catch (Exception e) {
             call.reject("Blad zapisu pliku: " + e.getMessage());
@@ -231,7 +225,7 @@ public class NativeFileSAFPlugin extends Plugin {
     }
 
     private String queryDisplayName(Uri uri) {
-        String result = "EwidencjaCzasuPracy.xlsx";
+        String result = "";
         try (Cursor cursor = getContext().getContentResolver().query(uri, null, null, null, null)) {
             if (cursor != null && cursor.moveToFirst()) {
                 int idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
