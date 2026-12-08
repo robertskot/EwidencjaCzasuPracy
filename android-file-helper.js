@@ -91,20 +91,25 @@ window.AndroidFileHelper = {
    * Zapisuje plik (XLSX lub PDF) w natywnej aplikacji Android (przez SAF) lub pobiera w przegladarce.
    */
   async saveFile(fileName, data, mimeType = 'application/octet-stream') {
-    const cleanBase64 = this.toCleanBase64(data);
+    let cleanBase64 = this.toCleanBase64(data);
 
     if (this.isNative()) {
       const saf = this.getSafPlugin();
       if (saf && typeof saf.createDocument === 'function') {
-        const res = await saf.createDocument({
-          fileName,
-          mimeType,
-          base64: cleanBase64
-        });
-        if (res && res.cancelled) {
-          return { cancelled: true, uri: null };
+        try {
+          const res = await saf.createDocument({
+            fileName,
+            mimeType,
+            base64: cleanBase64
+          });
+          cleanBase64 = null;
+          if (res && res.cancelled) {
+            return { cancelled: true, uri: null };
+          }
+          return { cancelled: false, uri: res ? res.uri : null, name: res ? res.name : fileName };
+        } finally {
+          cleanBase64 = null;
         }
-        return { cancelled: false, uri: res ? res.uri : null, name: res ? res.name : fileName };
       }
 
       const Share = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Share;

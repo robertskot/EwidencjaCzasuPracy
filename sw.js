@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ewidencja-czasu-pracy-v1-4-5-offline';
+const CACHE_NAME = 'ewidencja-czasu-pracy-v1-4-6-offline';
 const ASSETS = [
   './',
   './index.html',
