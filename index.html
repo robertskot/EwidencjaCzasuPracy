@@ -2753,7 +2753,7 @@
           document.getElementById('unsavedDot').classList.add('hidden');
           showToast(`Zapisano plik: ${fileName}`);
         } catch (err) {
-          showToast('Błąd zapisu pliku Excel na urządzeniu');
+          showToast('Nie udało się zapisać pliku Excel na urządzeniu');
         }
         return;
       }
