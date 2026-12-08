@@ -19,6 +19,8 @@ import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -26,7 +28,7 @@ import java.io.OutputStream;
 @CapacitorPlugin(name = "NativeFileSAF")
 public class NativeFileSAFPlugin extends Plugin {
 
-    private String pendingBase64 = null;
+    private File pendingTempFile = null;
 
     @PluginMethod
     public void openDocument(PluginCall call) {
@@ -56,7 +58,7 @@ public class NativeFileSAFPlugin extends Plugin {
     @ActivityCallback
     private void handleOpenResult(PluginCall call, ActivityResult result) {
         if (call == null) return;
-        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
+        if (result == null || result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
             JSObject ret = new JSObject();
             ret.put("cancelled", true);
             call.resolve(ret);
@@ -167,7 +169,18 @@ public class NativeFileSAFPlugin extends Plugin {
                 call.reject("Brak danych pliku");
                 return;
             }
-            this.pendingBase64 = b64;
+
+            if (this.pendingTempFile != null && this.pendingTempFile.exists()) {
+                this.pendingTempFile.delete();
+            }
+
+            File tempFile = File.createTempFile("saf_export_", ".tmp", getContext().getCacheDir());
+            byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
+            try (FileOutputStream fos = new FileOutputStream(tempFile)) {
+                fos.write(bytes);
+                fos.flush();
+            }
+            this.pendingTempFile = tempFile;
 
             Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
@@ -180,49 +193,61 @@ public class NativeFileSAFPlugin extends Plugin {
             );
 
             startActivityForResult(call, intent, "handleCreateResult");
-        } catch (Exception e) {
-            this.pendingBase64 = null;
-            call.reject("Nie mozna otworzyc okna zapisu: " + e.getMessage());
+        } catch (Throwable e) {
+            if (this.pendingTempFile != null && this.pendingTempFile.exists()) {
+                this.pendingTempFile.delete();
+                this.pendingTempFile = null;
+            }
+            call.reject("Blad przygotowania pliku do zapisu: " + e.getMessage());
         }
     }
 
     @ActivityCallback
     private void handleCreateResult(PluginCall call, ActivityResult result) {
-        String b64 = this.pendingBase64;
-        this.pendingBase64 = null;
-        if (call == null) return;
-
-        if (result == null || result.getResultCode() != Activity.RESULT_OK || result.getData() == null || b64 == null) {
-            JSObject ret = new JSObject();
-            ret.put("cancelled", true);
-            call.resolve(ret);
-            return;
-        }
-
-        Uri uri = result.getData().getData();
-        if (uri == null) {
-            JSObject ret = new JSObject();
-            ret.put("cancelled", true);
-            call.resolve(ret);
-            return;
-        }
+        File tempFile = this.pendingTempFile;
+        this.pendingTempFile = null;
 
         try {
-            getContext().getContentResolver().takePersistableUriPermission(
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            );
-        } catch (Exception ignored) {}
+            if (call == null) return;
 
-        try {
-            byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
-            b64 = null;
-            try (OutputStream os = getContext().getContentResolver().openOutputStream(uri, "wt")) {
+            if (result == null || result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
+                JSObject ret = new JSObject();
+                ret.put("cancelled", true);
+                call.resolve(ret);
+                return;
+            }
+
+            Uri uri = result.getData().getData();
+            if (uri == null) {
+                JSObject ret = new JSObject();
+                ret.put("cancelled", true);
+                call.resolve(ret);
+                return;
+            }
+
+            if (tempFile == null || !tempFile.exists()) {
+                call.reject("Brak tymczasowego pliku z danymi do zapisu");
+                return;
+            }
+
+            try {
+                getContext().getContentResolver().takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                );
+            } catch (Exception ignored) {}
+
+            try (InputStream is = new FileInputStream(tempFile);
+                 OutputStream os = getContext().getContentResolver().openOutputStream(uri, "wt")) {
                 if (os == null) {
                     call.reject("Nie mozna zapisac w wybranej lokalizacji");
                     return;
                 }
-                os.write(bytes);
+                byte[] buf = new byte[16384];
+                int nRead;
+                while ((nRead = is.read(buf)) != -1) {
+                    os.write(buf, 0, nRead);
+                }
                 os.flush();
             }
 
@@ -232,7 +257,13 @@ public class NativeFileSAFPlugin extends Plugin {
             ret.put("name", queryDisplayName(uri));
             call.resolve(ret);
         } catch (Throwable e) {
-            call.reject("Blad zapisu pliku: " + e.getMessage());
+            if (call != null) {
+                call.reject("Blad zapisu pliku: " + e.getMessage());
+            }
+        } finally {
+            if (tempFile != null && tempFile.exists()) {
+                tempFile.delete();
+            }
         }
     }
 
