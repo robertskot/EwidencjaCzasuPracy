@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ewidencja-czasu-pracy-v1-4-6-offline';
+const CACHE_NAME = 'ewidencja-czasu-pracy-v1-4-7-offline';
 const ASSETS = [
   './',
   './index.html',
@@ -6,7 +6,8 @@ const ASSETS = [
   './manifest.json',
   './vendor/tailwindcss.js',
   './vendor/xlsx.bundle.js',
-  './vendor/html2pdf.bundle.min.js'
+  './vendor/html2pdf.bundle.min.js',
+  './vendor/jspdf.umd.min.js'
 ];
 
 self.addEventListener('install', (event) => {

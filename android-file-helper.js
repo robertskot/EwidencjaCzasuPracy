@@ -10,8 +10,17 @@ window.AndroidFileHelper = {
 
   getSafPlugin() {
     if (!this.isNative()) return null;
-    const plugins = window.Capacitor && window.Capacitor.Plugins;
-    return plugins && plugins.NativeFileSAF ? plugins.NativeFileSAF : null;
+    const cap = window.Capacitor;
+    if (cap && cap.Plugins && cap.Plugins.NativeFileSAF) {
+      return cap.Plugins.NativeFileSAF;
+    }
+    if (cap && typeof cap.registerPlugin === 'function') {
+      if (!this._cachedSafPlugin) {
+        this._cachedSafPlugin = cap.registerPlugin('NativeFileSAF');
+      }
+      return this._cachedSafPlugin;
+    }
+    return null;
   },
 
   arrayBufferToBase64(bufferOrTypedArray) {
@@ -95,31 +104,23 @@ window.AndroidFileHelper = {
 
     if (this.isNative()) {
       const saf = this.getSafPlugin();
-      if (saf && typeof saf.createDocument === 'function') {
-        try {
-          const res = await saf.createDocument({
-            fileName,
-            mimeType,
-            base64: cleanBase64
-          });
-          cleanBase64 = null;
-          if (res && res.cancelled) {
-            return { cancelled: true, uri: null };
-          }
-          return { cancelled: false, uri: res ? res.uri : null, name: res ? res.name : fileName };
-        } finally {
-          cleanBase64 = null;
-        }
+      if (!saf || typeof saf.createDocument !== 'function') {
+        cleanBase64 = null;
+        throw new Error('Brak natywnego pluginu NativeFileSAF do zapisu pliku');
       }
-
-      const Share = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Share;
-      if (Share && typeof Share.share === 'function') {
-        await Share.share({
-          title: fileName,
-          url: `data:${mimeType};base64,${cleanBase64}`,
-          dialogTitle: 'Zapisz lub otwórz plik'
+      try {
+        const res = await saf.createDocument({
+          fileName,
+          mimeType,
+          base64: cleanBase64
         });
-        return { cancelled: false, uri: null, name: fileName };
+        cleanBase64 = null;
+        if (res && res.cancelled) {
+          return { cancelled: true, uri: null };
+        }
+        return { cancelled: false, uri: res ? res.uri : null, name: res ? res.name : fileName };
+      } finally {
+        cleanBase64 = null;
       }
     }
 
