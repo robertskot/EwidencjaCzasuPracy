@@ -159,35 +159,40 @@ public class NativeFileSAFPlugin extends Plugin {
 
     @PluginMethod
     public void createDocument(PluginCall call) {
-        String fileName = call.getString("fileName", "EwidencjaCzasuPracy.xlsx");
-        String mimeType = call.getString("mimeType", "application/octet-stream");
-        String b64 = call.getString("base64");
-        if (b64 == null) {
-            call.reject("Brak danych pliku");
-            return;
+        try {
+            String fileName = call.getString("fileName", "EwidencjaCzasuPracy.xlsx");
+            String mimeType = call.getString("mimeType", "application/octet-stream");
+            String b64 = call.getString("base64");
+            if (b64 == null || b64.isEmpty()) {
+                call.reject("Brak danych pliku");
+                return;
+            }
+            this.pendingBase64 = b64;
+
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType(mimeType);
+            intent.putExtra(Intent.EXTRA_TITLE, fileName);
+            intent.addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION |
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION |
+                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+            );
+
+            startActivityForResult(call, intent, "handleCreateResult");
+        } catch (Exception e) {
+            this.pendingBase64 = null;
+            call.reject("Nie mozna otworzyc okna zapisu: " + e.getMessage());
         }
-        this.pendingBase64 = b64;
-
-        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType(mimeType);
-        intent.putExtra(Intent.EXTRA_TITLE, fileName);
-        intent.addFlags(
-            Intent.FLAG_GRANT_READ_URI_PERMISSION |
-            Intent.FLAG_GRANT_WRITE_URI_PERMISSION |
-            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
-        );
-
-        startActivityForResult(call, intent, "handleCreateResult");
     }
 
     @ActivityCallback
     private void handleCreateResult(PluginCall call, ActivityResult result) {
-        if (call == null) return;
         String b64 = this.pendingBase64;
         this.pendingBase64 = null;
+        if (call == null) return;
 
-        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null || b64 == null) {
+        if (result == null || result.getResultCode() != Activity.RESULT_OK || result.getData() == null || b64 == null) {
             JSObject ret = new JSObject();
             ret.put("cancelled", true);
             call.resolve(ret);
@@ -211,6 +216,7 @@ public class NativeFileSAFPlugin extends Plugin {
 
         try {
             byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
+            b64 = null;
             try (OutputStream os = getContext().getContentResolver().openOutputStream(uri, "wt")) {
                 if (os == null) {
                     call.reject("Nie mozna zapisac w wybranej lokalizacji");
@@ -225,7 +231,7 @@ public class NativeFileSAFPlugin extends Plugin {
             ret.put("uri", uri.toString());
             ret.put("name", queryDisplayName(uri));
             call.resolve(ret);
-        } catch (Exception e) {
+        } catch (Throwable e) {
             call.reject("Blad zapisu pliku: " + e.getMessage());
         }
     }
