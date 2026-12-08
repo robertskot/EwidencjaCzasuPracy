@@ -2002,6 +2002,9 @@
         const picked = await window.AndroidFileHelper.pickExcelFile();
         if (picked) {
           activeFileHandle = picked.uri ? { name: picked.name, nativeUri: picked.uri } : null;
+          if (activeFileHandle) {
+            await saveFileHandleToIDB(activeFileHandle);
+          }
           parseExcelArrayBuffer(picked.buffer, picked.name);
           if (picked.uri) {
             setConnectedBannerState(picked.name);
@@ -2732,21 +2735,26 @@
         const mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
         if (activeFileHandle && activeFileHandle.nativeUri) {
           try {
-            await window.AndroidFileHelper.overwriteNativeUri(activeFileHandle.nativeUri, outBuf, appState.fileName);
+            await window.AndroidFileHelper.overwriteNativeUri(activeFileHandle.nativeUri, outBuf);
             appState.dirty = false;
             saveStateToLocalStorage();
             document.getElementById('unsavedDot').classList.add('hidden');
             if (!silent) showToast(`Nadpisano plik: ${appState.fileName}`);
             return;
           } catch (err) {
-            // Jesli systemowy URI nie pozwala na zapis (np. z folderu Pobrane tylko do odczytu), wybierz lokalizacje zapisu SAF
+            if (!silent) showToast('Nie udało się nadpisać pliku — wybierz lokalizację zapisu');
           }
         }
         try {
           const targetName = appendEmployeeToFileName(appState.fileName || `EwidencjaCzasuPracy_${appState.year}.xlsx`);
           const saved = await window.AndroidFileHelper.saveWithSystemPicker(targetName, outBuf, mimeType);
+          if (saved && saved.cancelled) {
+            if (!silent) showToast('Anulowano zapis pliku');
+            return;
+          }
           if (saved && saved.uri) {
             activeFileHandle = { name: saved.name || targetName, nativeUri: saved.uri };
+            await saveFileHandleToIDB(activeFileHandle);
             appState.fileName = saved.name || targetName;
             appState.dirty = false;
             saveStateToLocalStorage();
@@ -2755,7 +2763,7 @@
             if (!silent) showToast(`Zapisano i połączono: ${appState.fileName}`);
           }
         } catch (err) {
-          if (!silent) showToast('Anulowano lub błąd zapisu pliku');
+          if (!silent) showToast('Błąd zapisu pliku na urządzeniu');
         }
         return;
       }
@@ -2783,11 +2791,15 @@
 
       if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
         try {
-          await window.AndroidFileHelper.saveFile(fileName, outBuf, mimeType);
+          const res = await window.AndroidFileHelper.saveFile(fileName, outBuf, mimeType);
+          if (res && res.cancelled) {
+            showToast('Anulowano zapis kopii');
+            return;
+          }
           appState.dirty = false;
           saveStateToLocalStorage();
           document.getElementById('unsavedDot').classList.add('hidden');
-          showToast(`Zapisano plik: ${fileName}`);
+          showToast(`Zapisano plik: ${res && res.name ? res.name : fileName}`);
         } catch (err) {
           showToast('Nie udało się zapisać pliku Excel na urządzeniu');
         }
@@ -2810,32 +2822,35 @@
     async function saveXlsxWorkbookFile(wb, fileName) {
       if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
         const wbBase64 = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
-        await window.AndroidFileHelper.saveFile(
+        const res = await window.AndroidFileHelper.saveFile(
           fileName,
           wbBase64,
           'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
         );
-        return;
+        return !(res && res.cancelled);
       }
       XLSX.writeFile(wb, fileName);
+      return true;
     }
 
     async function saveHtml2PdfOrBlob(worker, fileName) {
       if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
         const pdfDataUri = await worker.outputPdf('datauristring');
-        await window.AndroidFileHelper.saveFile(fileName, pdfDataUri, 'application/pdf');
-        return;
+        const res = await window.AndroidFileHelper.saveFile(fileName, pdfDataUri, 'application/pdf');
+        return !(res && res.cancelled);
       }
       await worker.save();
+      return true;
     }
 
     async function saveJsPdfDoc(doc, fileName) {
       if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
         const pdfDataUri = doc.output('datauristring');
-        await window.AndroidFileHelper.saveFile(fileName, pdfDataUri, 'application/pdf');
-        return;
+        const res = await window.AndroidFileHelper.saveFile(fileName, pdfDataUri, 'application/pdf');
+        return !(res && res.cancelled);
       }
       doc.save(fileName);
+      return true;
     }
 
     // --- DEDICATED EXPORT: AFTER 16:00 & EARLY START REPORT (XLSX + PDF) ---
@@ -4135,9 +4150,13 @@
       const savedHandle = await loadFileHandleFromIDB();
       if (savedHandle) {
         activeFileHandle = savedHandle;
-        const autoConnected = await tryAutoConnectSavedHandle(savedHandle, false);
-        if (!autoConnected) {
-          setPendingReconnectBannerState(savedHandle.name || appState.fileName);
+        if (savedHandle.nativeUri && window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
+          setConnectedBannerState(savedHandle.name || appState.fileName);
+        } else {
+          const autoConnected = await tryAutoConnectSavedHandle(savedHandle, false);
+          if (!autoConnected) {
+            setPendingReconnectBannerState(savedHandle.name || appState.fileName);
+          }
         }
       }
 

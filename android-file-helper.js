@@ -1,4 +1,4 @@
-// Pomocnik do odczytu i zapisu plikow (.xlsx i .pdf) w aplikacji Android APK (Capacitor)
+// Pomocnik do odczytu i zapisu plikow (.xlsx i .pdf) w aplikacji Android APK (Capacitor + NativeFileSAF)
 window.AndroidFileHelper = {
   isNative() {
     return Boolean(
@@ -6,6 +6,12 @@ window.AndroidFileHelper = {
       typeof window.Capacitor.isNativePlatform === 'function' &&
       window.Capacitor.isNativePlatform()
     );
+  },
+
+  getSafPlugin() {
+    if (!this.isNative()) return null;
+    const plugins = window.Capacitor && window.Capacitor.Plugins;
+    return plugins && plugins.NativeFileSAF ? plugins.NativeFileSAF : null;
   },
 
   arrayBufferToBase64(bufferOrTypedArray) {
@@ -21,97 +27,95 @@ window.AndroidFileHelper = {
     return btoa(binary);
   },
 
-  async ensureStoragePermissions(Filesystem) {
-    if (!Filesystem) return true;
-    try {
-      if (typeof Filesystem.checkPermissions === 'function') {
-        const status = await Filesystem.checkPermissions();
-        if (status && (status.publicStorage === 'granted' || status.storage === 'granted')) {
-          return true;
-        }
-      }
-    } catch (e) {
-      // Ignoruj brak obslugi checkPermissions na niektorych wersjach
+  base64ToArrayBuffer(base64) {
+    const clean = base64.includes(',') ? base64.split(',')[1] : base64;
+    const binary = atob(clean);
+    const len = binary.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+      bytes[i] = binary.charCodeAt(i);
     }
+    return bytes.buffer;
+  },
 
-    try {
-      if (typeof Filesystem.requestPermissions === 'function') {
-        const reqStatus = await Filesystem.requestPermissions();
-        if (reqStatus && (reqStatus.publicStorage === 'denied' || reqStatus.storage === 'denied')) {
-          return false;
-        }
-      }
-      return true;
-    } catch (e) {
-      return true;
+  toCleanBase64(data) {
+    if (typeof data === 'string') {
+      return data.includes(',') ? data.split(',')[1] : data;
     }
+    if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
+      return this.arrayBufferToBase64(data);
+    }
+    throw new Error('Nieobslugiwany format danych pliku');
   },
 
   /**
-   * Zapisuje plik (XLSX lub PDF) do pamieci urzadzenia i otwiera systemowe okno udostepniania/zapisu.
+   * Nadpisuje istniejacy plik po URI (Android SAF) bez wymagania uprawnien do pamieci.
    */
-  async saveFile(fileName, data, mimeType) {
-    let cleanBase64 = '';
-    if (typeof data === 'string') {
-      cleanBase64 = data.includes(',') ? data.split(',')[1] : data;
-    } else if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
-      cleanBase64 = this.arrayBufferToBase64(data);
-    } else {
-      throw new Error('Nieobslugiwany format danych pliku');
+  async overwriteNativeUri(uri, data) {
+    const saf = this.getSafPlugin();
+    if (!saf || typeof saf.writeUri !== 'function') {
+      throw new Error('Brak natywnego pluginu NativeFileSAF.writeUri');
     }
+    if (!uri) {
+      throw new Error('Brak URI pliku do nadpisania');
+    }
+    const base64 = this.toCleanBase64(data);
+    const res = await saf.writeUri({ uri, base64 });
+    if (!res || res.success !== true) {
+      throw new Error('Nie udalo sie nadpisac pliku');
+    }
+    return res;
+  },
 
-    if (this.isNative() && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem) {
-      const { Filesystem, Share } = window.Capacitor.Plugins;
+  /**
+   * Otwiera systemowy selektor zapisu Androida (ACTION_CREATE_DOCUMENT) i zapisuje plik.
+   */
+  async saveWithSystemPicker(fileName, data, mimeType = 'application/octet-stream') {
+    const saf = this.getSafPlugin();
+    if (!saf || typeof saf.createDocument !== 'function') {
+      throw new Error('Brak natywnego pluginu NativeFileSAF.createDocument');
+    }
+    const base64 = this.toCleanBase64(data);
+    const res = await saf.createDocument({ fileName, mimeType, base64 });
+    if (!res || res.cancelled) {
+      return { cancelled: true };
+    }
+    return {
+      cancelled: false,
+      uri: res.uri || null,
+      name: res.name || fileName
+    };
+  },
 
-      const hasPerm = await this.ensureStoragePermissions(Filesystem);
-      if (!hasPerm) {
-        alert(
-          'Brak uprawnień do pamięci urządzenia!\n\n' +
-          'Wejdź w: Ustawienia telefonu → Aplikacje → Ewidencja Czasu Pracy → Uprawnienia → Pliki i multimedia (lub Pamięć) i zezwól na dostęp, a następnie spróbuj ponownie.'
-        );
-        throw new Error('Brak uprawnien do pamieci');
-      }
+  /**
+   * Zapisuje plik (XLSX lub PDF) w natywnej aplikacji Android (przez SAF) lub pobiera w przegladarce.
+   */
+  async saveFile(fileName, data, mimeType = 'application/octet-stream') {
+    const cleanBase64 = this.toCleanBase64(data);
 
-      const directoriesToTry = ['DOCUMENTS', 'EXTERNAL', 'DATA', 'CACHE'];
-      let saved = null;
-      let lastWriteErr = null;
-
-      for (const dir of directoriesToTry) {
-        try {
-          saved = await Filesystem.writeFile({
-            path: fileName,
-            data: cleanBase64,
-            directory: dir,
-            recursive: true
-          });
-          if (saved && saved.uri) break;
-        } catch (err) {
-          lastWriteErr = err;
+    if (this.isNative()) {
+      const saf = this.getSafPlugin();
+      if (saf && typeof saf.createDocument === 'function') {
+        const res = await saf.createDocument({
+          fileName,
+          mimeType,
+          base64: cleanBase64
+        });
+        if (res && res.cancelled) {
+          return { cancelled: true, uri: null };
         }
+        return { cancelled: false, uri: res ? res.uri : null, name: res ? res.name : fileName };
       }
 
-      if (!saved || !saved.uri) {
-        alert(
-          'Nie udało się zapisać pliku na urządzeniu.\n\n' +
-          'Sprawdź uprawnienia aplikacji w Ustawieniach Androida (Uprawnienia → Pliki i multimedia / Pamięć).\n' +
-          'Szczegóły: ' + (lastWriteErr && lastWriteErr.message ? lastWriteErr.message : 'błąd zapisu')
-        );
-        throw lastWriteErr || new Error('Blad zapisu pliku');
-      }
-
+      const Share = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Share;
       if (Share && typeof Share.share === 'function') {
-        try {
-          await Share.share({
-            title: fileName,
-            url: saved.uri,
-            dialogTitle: 'Zapisz lub otwórz plik'
-          });
-        } catch (shareErr) {
-          // Plik jest juz zapisany; anulowanie okna Share nie powinno blokowac zapisu
-        }
+        await Share.share({
+          title: fileName,
+          url: `data:${mimeType};base64,${cleanBase64}`,
+          dialogTitle: 'Zapisz lub otwórz plik'
+        });
+        return { cancelled: false, uri: null, name: fileName };
       }
-
-      return saved.uri;
     }
 
     const link = document.createElement('a');
@@ -120,15 +124,30 @@ window.AndroidFileHelper = {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    return null;
+    return { cancelled: false, uri: null, name: fileName };
   },
 
   /**
-   * Otwiera systemowy selektor plikow Androida do wczytania arkusza .xlsx / .xls jako ArrayBuffer.
+   * Otwiera systemowy selektor plikow Androida (SAF ACTION_OPEN_DOCUMENT) i zwraca { name, uri, buffer }.
    */
   async pickExcelFile() {
-    if (this.isNative() && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem) {
-      await this.ensureStoragePermissions(window.Capacitor.Plugins.Filesystem);
+    const saf = this.getSafPlugin();
+    if (saf && typeof saf.openDocument === 'function') {
+      const res = await saf.openDocument({
+        mimeTypes: [
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'application/vnd.ms-excel',
+          'application/octet-stream'
+        ]
+      });
+      if (!res || res.cancelled || !res.base64) {
+        return null;
+      }
+      return {
+        name: res.name || 'EwidencjaCzasuPracy.xlsx',
+        uri: res.uri || null,
+        buffer: this.base64ToArrayBuffer(res.base64)
+      };
     }
 
     return new Promise((resolve) => {
@@ -145,7 +164,7 @@ window.AndroidFileHelper = {
           return;
         }
         const reader = new FileReader();
-        reader.onload = () => resolve({ name: file.name, buffer: reader.result });
+        reader.onload = () => resolve({ name: file.name, uri: null, buffer: reader.result });
         reader.onerror = () => resolve(null);
         reader.readAsArrayBuffer(file);
       });
