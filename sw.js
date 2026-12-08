@@ -1,11 +1,12 @@
-const CACHE_NAME = 'ewidencja-czasu-pracy-v1-4-3';
+const CACHE_NAME = 'ewidencja-czasu-pracy-v1-4-4-offline';
 const ASSETS = [
   './',
   './index.html',
   './android-file-helper.js',
   './manifest.json',
-  './icon-192.png',
-  './icon-512.png'
+  './vendor/tailwindcss.js',
+  './vendor/xlsx.bundle.js',
+  './vendor/html2pdf.bundle.min.js'
 ];
 
 self.addEventListener('install', (event) => {
@@ -25,22 +26,17 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  const reqUrl = new URL(event.request.url);
-  if (event.request.mode === 'navigate' || reqUrl.pathname.endsWith('index.html') || reqUrl.pathname.endsWith('/')) {
-    event.respondWith(
-      fetch(event.request)
+  event.respondWith(
+    caches.match(event.request).then((cached) => {
+      if (cached) return cached;
+      return fetch(event.request)
         .then((networkRes) => {
           const copy = networkRes.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
           return networkRes;
         })
-        .catch(() => caches.match(event.request))
-    );
-    return;
-  }
-
-  event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request))
+        .catch(() => caches.match('./index.html'));
+    })
   );
 });
 

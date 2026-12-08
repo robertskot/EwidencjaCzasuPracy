@@ -12,9 +12,9 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
 
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script src="./vendor/tailwindcss.js"></script>
+  <script src="./vendor/xlsx.bundle.js"></script>
+  <script src="./vendor/html2pdf.bundle.min.js"></script>
 
   <style>
     * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
@@ -2001,9 +2001,14 @@
       if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
         const picked = await window.AndroidFileHelper.pickExcelFile();
         if (picked) {
-          activeFileHandle = null;
+          activeFileHandle = picked.uri ? { name: picked.name, nativeUri: picked.uri } : null;
           parseExcelArrayBuffer(picked.buffer, picked.name);
-          showToast(`Wczytano: ${picked.name}`);
+          if (picked.uri) {
+            setConnectedBannerState(picked.name);
+            showToast(`Połączono z plikiem: ${picked.name}`);
+          } else {
+            showToast(`Wczytano: ${picked.name}`);
+          }
         }
         return;
       }
@@ -2723,7 +2728,38 @@
 
     async function overwriteOrSaveExcel(silent = false) {
       const outBuf = buildUpdatedWorkbookBuffer();
-      if (activeFileHandle) {
+      if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
+        const mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+        if (activeFileHandle && activeFileHandle.nativeUri) {
+          try {
+            await window.AndroidFileHelper.overwriteNativeUri(activeFileHandle.nativeUri, outBuf, appState.fileName);
+            appState.dirty = false;
+            saveStateToLocalStorage();
+            document.getElementById('unsavedDot').classList.add('hidden');
+            if (!silent) showToast(`Nadpisano plik: ${appState.fileName}`);
+            return;
+          } catch (err) {
+            // Jesli systemowy URI nie pozwala na zapis (np. z folderu Pobrane tylko do odczytu), wybierz lokalizacje zapisu SAF
+          }
+        }
+        try {
+          const targetName = appendEmployeeToFileName(appState.fileName || `EwidencjaCzasuPracy_${appState.year}.xlsx`);
+          const saved = await window.AndroidFileHelper.saveWithSystemPicker(targetName, outBuf, mimeType);
+          if (saved && saved.uri) {
+            activeFileHandle = { name: saved.name || targetName, nativeUri: saved.uri };
+            appState.fileName = saved.name || targetName;
+            appState.dirty = false;
+            saveStateToLocalStorage();
+            renderAll();
+            setConnectedBannerState(appState.fileName);
+            if (!silent) showToast(`Zapisano i połączono: ${appState.fileName}`);
+          }
+        } catch (err) {
+          if (!silent) showToast('Anulowano lub błąd zapisu pliku');
+        }
+        return;
+      }
+      if (activeFileHandle && activeFileHandle.createWritable) {
         try {
           const writable = await activeFileHandle.createWritable();
           await writable.write(outBuf);
@@ -2781,7 +2817,7 @@
         );
         return;
       }
-      await saveXlsxWorkbookFile(wb, fileName);
+      XLSX.writeFile(wb, fileName);
     }
 
     async function saveHtml2PdfOrBlob(worker, fileName) {
@@ -2799,7 +2835,7 @@
         await window.AndroidFileHelper.saveFile(fileName, pdfDataUri, 'application/pdf');
         return;
       }
-      await saveJsPdfDoc(doc, fileName);
+      doc.save(fileName);
     }
 
     // --- DEDICATED EXPORT: AFTER 16:00 & EARLY START REPORT (XLSX + PDF) ---
@@ -3981,6 +4017,14 @@
     }
 
     async function checkForUpdates(manual = false) {
+      if (window.AndroidFileHelper && window.AndroidFileHelper.isNative()) {
+        if (manual) showToast('Tryb offline APK — wersja lokalna v' + APP_VERSION);
+        return;
+      }
+      if (!navigator.onLine) {
+        if (manual) showToast('Brak połączenia z internetem (tryb offline)');
+        return;
+      }
       if (manual) showToast('Sprawdzanie aktualizacji...');
       let swWaitingOrNew = false;
       try {
