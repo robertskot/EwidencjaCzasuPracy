@@ -1,20 +1,15 @@
-const CACHE_NAME = 'ewidencja-czasu-pracy-v1-4-11-offline';
+const CACHE_NAME = 'ewidencja-czasu-pracy-v1-4-3';
 const ASSETS = [
   './',
   './index.html',
-  './android-file-helper.js',
   './manifest.json',
-  './vendor/tailwindcss.js',
-  './vendor/xlsx.bundle.js',
-  './vendor/html2pdf.bundle.min.js',
-  './vendor/jspdf.umd.min.js'
+  './icon-192.png',
+  './icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) =>
-      Promise.allSettled(ASSETS.map((url) => cache.add(url)))
-    )
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
   );
   self.skipWaiting();
 });
@@ -29,24 +24,22 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request)
+  const reqUrl = new URL(event.request.url);
+  if (event.request.mode === 'navigate' || reqUrl.pathname.endsWith('index.html') || reqUrl.pathname.endsWith('/')) {
+    event.respondWith(
+      fetch(event.request)
         .then((networkRes) => {
-          if (networkRes && networkRes.ok && event.request.method === 'GET') {
-            const copy = networkRes.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-          }
+          const copy = networkRes.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
           return networkRes;
         })
-        .catch(() => {
-          if (event.request.mode === 'navigate') {
-            return caches.match('./index.html');
-          }
-          return new Response('', { status: 504, statusText: 'Offline' });
-        });
-    })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  event.respondWith(
+    caches.match(event.request).then((cached) => cached || fetch(event.request))
   );
 });
 
